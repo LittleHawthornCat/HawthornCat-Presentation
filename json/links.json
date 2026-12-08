@@ -1,0 +1,27 @@
+{
+  "site": {
+    "title": "HawthornCat · 目录",
+    "description": "演示、页面与小作品的入口。内容放在 web/ 下，新增条目只需编辑 json/links.json。",
+    "footer": "HawthornCat Presentation"
+  },
+  "categories": [
+    {
+      "name": "演讲 / Presentations",
+      "description": "课堂展示、演讲稿与配套页面。",
+      "links": [
+        {
+          "title": "自我介绍",
+          "description": "关于我：性情、爱好、游戏与一点阅读推荐",
+          "url": "web/ppt/自我介绍.html",
+          "tag": "HTML"
+        },
+        {
+          "title": "AI 人权问题 — 演讲封面",
+          "description": "Should robots be given the same rights as humans",
+          "url": "web/ppt/AI人权问题-演讲封面.html",
+          "tag": "HTML"
+        }
+      ]
+    }
+  ]
+}

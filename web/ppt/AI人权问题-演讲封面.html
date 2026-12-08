@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Should robots be given the Same Rights as Humans</title>
+<style>
+  *,
+  *::before,
+  *::after { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(28px, 6vh, 72px);
+    padding: clamp(28px, 7vw, 110px);
+    background: #0a0c0f;
+    background-image:
+      radial-gradient(1200px 800px at 18% -10%, #1d232c 0%, transparent 62%),
+      radial-gradient(1000px 760px at 92% 108%, #191d23 0%, transparent 58%);
+    color: #eceae4;
+    font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC",
+                 "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    cursor: default;
+    user-select: none;
+  }
+
+  main {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  /* ── 大标题 ───────────────────────────── */
+  h1 {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", "Songti SC", serif;
+    font-weight: 400;
+    font-size: clamp(1.9rem, 6.6vw, 5.2rem);
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+    color: #f5f3ee;
+    text-wrap: balance;
+    animation: rise 1s cubic-bezier(.2,.7,.3,1) both;
+  }
+
+  /* ── 小字：Two Criteria ───────────────── */
+  .criteria {
+    margin-top: clamp(28px, 5vh, 56px);
+    animation: rise 1s cubic-bezier(.2,.7,.3,1) .18s both;
+  }
+
+  .criteria h2 {
+    margin: 0 0 clamp(14px, 2.4vh, 26px);
+    font-family: inherit;
+    font-weight: 500;
+    font-size: clamp(0.72rem, 1.5vw, 0.95rem);
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #8b929c;
+  }
+
+  .criteria ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .criteria li {
+    display: flex;
+    align-items: baseline;
+    gap: clamp(12px, 2vw, 26px);
+    padding: clamp(10px, 1.8vh, 18px) 0;
+    border-top: 1px solid rgba(236, 234, 228, 0.12);
+    font-size: clamp(1rem, 2.3vw, 1.6rem);
+    line-height: 1.35;
+    color: #d9d6cf;
+  }
+
+  .criteria li:last-child {
+    border-bottom: 1px solid rgba(236, 234, 228, 0.12);
+  }
+
+  .criteria .num {
+    flex: none;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(0.7rem, 1.2vw, 0.85rem);
+    letter-spacing: 0.1em;
+    color: #6f7681;
+  }
+
+  /* ── 右下角提示 ───────────────────────── */
+  .hint {
+    position: fixed;
+    right: clamp(16px, 3vw, 34px);
+    bottom: clamp(14px, 3vh, 28px);
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #5f6672;
+    pointer-events: none;
+    transition: opacity .5s ease;
+  }
+
+  body.is-fullscreen .hint { opacity: 0; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    h1, .criteria { animation: none; }
+  }
+</style>
+</head>
+<body>
+
+  <main>
+    <h1>Should robots be given the Same Rights as Humans</h1>
+
+    <div class="criteria">
+      <h2>Two Criteria</h2>
+      <ul>
+        <li><span class="num">01</span><span>Subjectivity.</span></li>
+        <li><span class="num">02</span><span>Participation in social relations.</span></li>
+      </ul>
+    </div>
+  </main>
+
+  <div class="hint">Right-click to toggle fullscreen</div>
+
+<script>
+  (function () {
+    var el = document.documentElement;
+
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement ||
+                document.msFullscreenElement);
+    }
+
+    function enter() {
+      var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+      if (!req) return false;
+      var r = req.call(el);
+      if (r && typeof r.catch === "function") r.catch(function () {});
+      return true;
+    }
+
+    function exit() {
+      var out = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+      if (!out) return false;
+      var r = out.call(document);
+      if (r && typeof r.catch === "function") r.catch(function () {});
+      return true;
+    }
+
+    // 右键 = 全屏 / 退出全屏
+    document.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+      if (isFullscreen()) { exit(); } else { enter(); }
+    });
+
+    // 同步状态样式
+    ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach(function (evt) {
+      document.addEventListener(evt, function () {
+        document.body.classList.toggle("is-fullscreen", isFullscreen());
+      });
+    });
+
+    // 可选：按 F 键也能切换（方便触控板用户）
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "f" || e.key === "F") {
+        if (isFullscreen()) { exit(); } else { enter(); }
+      }
+    });
+  })();
+</script>
+</body>
+</html>

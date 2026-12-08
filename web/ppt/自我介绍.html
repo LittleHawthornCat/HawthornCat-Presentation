@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自我介绍</title>
+<style>
+  *,
+  *::before,
+  *::after { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(32px, 6vh, 76px) clamp(22px, 6vw, 96px) clamp(86px, 12vh, 116px);
+    background: #0a0c0f;
+    background-image:
+      radial-gradient(1200px 800px at 18% -10%, #1d232c 0%, transparent 62%),
+      radial-gradient(1000px 760px at 92% 108%, #191d23 0%, transparent 58%);
+    background-attachment: fixed;
+    color: #eceae4;
+    font-family: "Helvetica Neue", Helvetica, Arial, "PingFang SC",
+                 "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    user-select: none;
+  }
+
+  .deck {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  .slide { display: none; }
+  .slide.is-active {
+    display: block;
+    animation: rise .55s cubic-bezier(.2,.7,.3,1) both;
+  }
+
+  /* ── 通用页头 ─────────────────────────── */
+  .eyebrow {
+    margin: 0 0 clamp(14px, 2.4vh, 24px);
+    font-size: clamp(0.64rem, 1.2vw, 0.76rem);
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #8b929c;
+  }
+
+  .slide-title {
+    margin: 0;
+    font-family: Georgia, "Times New Roman", "Songti SC", serif;
+    font-weight: 400;
+    font-size: clamp(1.9rem, 4.8vw, 3.5rem);
+    line-height: 1.14;
+    letter-spacing: -0.02em;
+    color: #f5f3ee;
+  }
+
+  .lead {
+    max-width: 68ch;
+    margin: clamp(16px, 2.6vh, 26px) 0 0;
+    font-size: clamp(0.92rem, 1.6vw, 1.08rem);
+    line-height: 1.75;
+    color: #b9b6af;
+  }
+
+  /* ── 卡片 ─────────────────────────────── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(14px, 2.2vw, 26px);
+    margin-top: clamp(26px, 4.4vh, 46px);
+  }
+
+  .info {
+    padding: clamp(20px, 3vw, 34px);
+    border: 1px solid rgba(236, 234, 228, 0.12);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.022);
+  }
+
+  .label {
+    font-size: 0.66rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #8b929c;
+  }
+
+  .info h3, .tile h3, .step h3, .row h3 {
+    margin: 14px 0 10px;
+    font-family: Georgia, "Times New Roman", "Songti SC", serif;
+    font-weight: 400;
+    font-size: clamp(1.08rem, 2.1vw, 1.5rem);
+    line-height: 1.35;
+    color: #f0eee8;
+  }
+
+  .info p, .tile p, .step p {
+    margin: 0;
+    font-size: clamp(0.88rem, 1.45vw, 1rem);
+    line-height: 1.8;
+    color: #c5c2bb;
+  }
+
+  .tile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: clamp(24px, 4vh, 42px);
+  }
+
+  .tile {
+    padding: clamp(18px, 2.6vw, 28px);
+    border: 1px solid rgba(236, 234, 228, 0.1);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.018);
+  }
+
+  .note {
+    margin-top: 14px;
+    padding: 14px 20px;
+    border-left: 2px solid #c8a86b;
+    background: rgba(200, 168, 107, 0.06);
+    font-size: clamp(0.86rem, 1.4vw, 0.98rem);
+    line-height: 1.7;
+    color: #d3d0c9;
+  }
+
+  /* ── 游戏列表 ─────────────────────────── */
+  .rows {
+    margin-top: clamp(24px, 4vh, 42px);
+    border-top: 1px solid rgba(236, 234, 228, 0.12);
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 42px minmax(130px, 0.34fr) minmax(0, 1fr);
+    align-items: baseline;
+    gap: clamp(10px, 2vw, 26px);
+    padding: clamp(11px, 1.9vh, 19px) 0;
+    border-bottom: 1px solid rgba(236, 234, 228, 0.12);
+  }
+
+  .row h3 { margin: 0; }
+  .row p {
+    margin: 0;
+    font-size: clamp(0.86rem, 1.4vw, 0.98rem);
+    line-height: 1.7;
+    color: #b9b6af;
+  }
+
+  .num {
+    flex: none;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(0.7rem, 1.2vw, 0.85rem);
+    letter-spacing: 0.1em;
+    color: #6f7681;
+  }
+
+  /* ── 阅读推荐 ─────────────────────────── */
+  .flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(14px, 3vw, 36px);
+    margin-top: clamp(26px, 4.4vh, 46px);
+  }
+
+  .step {
+    padding: clamp(20px, 3vw, 32px);
+    border: 1px solid rgba(236, 234, 228, 0.12);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.022);
+  }
+
+  .step .num { color: #c8a86b; }
+  .arrow {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    color: #c8a86b;
+  }
+
+  .takeaway {
+    margin: clamp(20px, 3.4vh, 34px) 0 0;
+    font-family: Georgia, "Times New Roman", "Songti SC", serif;
+    font-size: clamp(1.05rem, 2.2vw, 1.55rem);
+    line-height: 1.6;
+    color: #f5f3ee;
+  }
+
+  .takeaway strong { font-weight: 400; color: #c8a86b; }
+
+  /* ── 翻页控件 ─────────────────────────── */
+  .nav {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(14px, 2.6vh, 28px);
+    transform: translateX(-50%);
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: clamp(12px, 2vw, 20px);
+  }
+
+  .nav button {
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(236, 234, 228, 0.18);
+    border-radius: 50%;
+    background: rgba(10, 12, 15, 0.72);
+    color: #eceae4;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color .2s ease, color .2s ease;
+  }
+
+  .nav button:hover { border-color: #c8a86b; color: #c8a86b; }
+  .nav button:focus-visible { outline: 2px solid #c8a86b; outline-offset: 2px; }
+
+  .counter {
+    min-width: 72px;
+    text-align: center;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 0.78rem;
+    letter-spacing: 0.14em;
+    color: #8b929c;
+  }
+
+  .counter b { font-weight: 400; color: #c8a86b; }
+
+  .hint {
+    position: fixed;
+    left: clamp(16px, 3vw, 34px);
+    bottom: clamp(18px, 3vh, 30px);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    color: #5f6672;
+    pointer-events: none;
+    transition: opacity .5s ease;
+  }
+
+  body.is-fullscreen .hint { opacity: 0; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  @media (max-width: 720px) {
+    .info-grid, .tile-grid, .flow { grid-template-columns: 1fr; }
+    .flow .arrow { transform: rotate(90deg); justify-self: center; }
+    .row { grid-template-columns: 32px 1fr; gap: 4px 12px; }
+    .row p { grid-column: 2; }
+    .hint { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="deck">
+
+    <!-- 01 · 自我介绍 -->
+    <section class="slide is-active">
+      <p class="eyebrow">About me / 自我介绍</p>
+      <h2 class="slide-title">大家好，先说说我。</h2>
+      <p class="lead">东莞本地人。喜欢粤菜，但粤语一般般。</p>
+      <div class="info-grid">
+        <div class="info">
+          <span class="label">Temperament / 性情</span>
+          <h3>偏理性，有时忘了先共情。</h3>
+          <p>我不太擅长在语言上顾及别人，但愿意在具体事情上帮人。</p>
+        </div>
+        <div class="info">
+          <span class="label">Approach / 相处</span>
+          <h3>把在意落到事情上。</h3>
+          <p>比起说得漂亮，我更习惯直接把事情做好。熟悉的领域里，比较好为人师。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 · 爱好 -->
+    <section class="slide">
+      <p class="eyebrow">Interests / 爱好</p>
+      <h2 class="slide-title">琴、球、故事，还有歌。</h2>
+      <div class="tile-grid">
+        <div class="tile">
+          <span class="label">Piano / 钢琴</span>
+          <h3>只考到四级，后来迷上即兴。</h3>
+          <p>比起按谱子弹，更享受自己随手把旋律接下去的感觉。</p>
+        </div>
+        <div class="tile">
+          <span class="label">Sports / 运动</span>
+          <h3>乒乓球、羽毛球。</h3>
+          <p>球类里最常打的是这两样。</p>
+        </div>
+        <div class="tile">
+          <span class="label">Writing / 写作</span>
+          <h3>写过很多文学创作，主要是科幻小说。</h3>
+          <p>叶圣陶杯省级一等奖。在自己熟悉的领域，比较好为人师。</p>
+        </div>
+        <div class="tile">
+          <span class="label">Music / 音乐</span>
+          <h3>电子音乐，中国风和欧美经典 EDM 都喜欢。</h3>
+          <p>最近开始接触华语乐坛，比较喜欢薛之谦和邓紫棋。</p>
+        </div>
+      </div>
+      <p class="note">最近迷上 vibecoding 各种好东西。以前玩手机，现在玩电脑。</p>
+    </section>
+
+    <!-- 03 · 游戏 -->
+    <section class="slide">
+      <p class="eyebrow">Games / 游戏</p>
+      <h2 class="slide-title">从小玩到大的那几款。</h2>
+      <div class="rows">
+        <div class="row">
+          <span class="num">01</span>
+          <h3>我的世界</h3>
+          <p>从小玩到大。小时候玩网易版，没参加 MC 与迷你的赛博第一次世界大战。</p>
+        </div>
+        <div class="row">
+          <span class="num">02</span>
+          <h3>和平精英</h3>
+          <p>也是从小玩到大的那一款。</p>
+        </div>
+        <div class="row">
+          <span class="num">03</span>
+          <h3>钢铁雄心</h3>
+          <p>高中开始玩，一直到现在。</p>
+        </div>
+        <div class="row">
+          <span class="num">04</span>
+          <h3>CS / PUBG</h3>
+          <p>都试过，但对我来说难度太高，就没再怎么玩。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 · 阅读推荐 -->
+    <section class="slide">
+      <p class="eyebrow">Reading / 一点推荐</p>
+      <h2 class="slide-title">先福柯，后韩炳哲。</h2>
+      <p class="lead">有思考过权力规训与功绩社会，也推荐大家去看看——阅读顺序很重要。</p>
+      <div class="flow">
+        <div class="step">
+          <span class="num">01</span>
+          <h3>福柯 · 权力规训</h3>
+          <p>在规训社会中，人的自我是外界定义的。</p>
+        </div>
+        <div class="arrow">→</div>
+        <div class="step">
+          <span class="num">02</span>
+          <h3>韩炳哲 · 功绩社会</h3>
+          <p>你以为的自我，其实也是被外界驱动的。</p>
+        </div>
+      </div>
+      <p class="takeaway"><strong>先觉察自我，然后再自我批评。</strong></p>
+    </section>
+
+  </div>
+
+  <div class="nav" aria-label="翻页">
+    <button type="button" id="prev" aria-label="上一页">←</button>
+    <span class="counter"><b id="current">01</b> / <span id="total">04</span></span>
+    <button type="button" id="next" aria-label="下一页">→</button>
+  </div>
+
+  <div class="hint">← → 翻页 · 右键 / F 全屏</div>
+
+<script>
+  (function () {
+    var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+    var currentEl = document.getElementById('current');
+    var totalEl = document.getElementById('total');
+    var index = 0;
+
+    totalEl.textContent = String(slides.length).padStart(2, '0');
+
+    function go(to) {
+      index = (to + slides.length) % slides.length;
+      slides.forEach(function (slide, i) {
+        slide.classList.toggle('is-active', i === index);
+      });
+      currentEl.textContent = String(index + 1).padStart(2, '0');
+    }
+
+    document.getElementById('prev').addEventListener('click', function () { go(index - 1); });
+    document.getElementById('next').addEventListener('click', function () { go(index + 1); });
+
+    var el = document.documentElement;
+
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement ||
+                document.msFullscreenElement);
+    }
+
+    function enter() {
+      var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+      if (!req) return false;
+      var r = req.call(el);
+      if (r && typeof r.catch === 'function') r.catch(function () {});
+      return true;
+    }
+
+    function exit() {
+      var out = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+      if (!out) return false;
+      var r = out.call(document);
+      if (r && typeof r.catch === 'function') r.catch(function () {});
+      return true;
+    }
+
+    function toggleFullscreen() {
+      if (isFullscreen()) { exit(); } else { enter(); }
+    }
+
+    document.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      toggleFullscreen();
+    });
+
+    ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach(function (evt) {
+      document.addEventListener(evt, function () {
+        document.body.classList.toggle('is-fullscreen', isFullscreen());
+      });
+    });
+
+    var forward = { ArrowRight: 1, PageDown: 1, ' ': 1 };
+    var backward = { ArrowLeft: 1, PageUp: 1 };
+
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (Object.prototype.hasOwnProperty.call(forward, e.key)) {
+        e.preventDefault();
+        go(index + forward[e.key]);
+      } else if (Object.prototype.hasOwnProperty.call(backward, e.key)) {
+        e.preventDefault();
+        go(index - backward[e.key]);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        go(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        go(slides.length - 1);
+      } else if (e.key === 'f' || e.key === 'F') {
+        toggleFullscreen();
+      }
+    });
+
+    var touchStartY = null;
+    window.addEventListener('touchstart', function (e) {
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    window.addEventListener('touchend', function (e) {
+      if (touchStartY === null) return;
+      var delta = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(delta) > 60) go(index + (delta < 0 ? 1 : -1));
+      touchStartY = null;
+    }, { passive: true });
+  })();
+</script>
+</body>
+</html>

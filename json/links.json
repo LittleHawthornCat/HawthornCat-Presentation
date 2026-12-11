@@ -1,7 +1,7 @@
 {
   "site": {
-    "title": "HawthornCat · 目录",
-    "description": "演示、页面与小作品的入口。内容放在 web/ 下，新增条目只需编辑 json/links.json。",
+    "title": "HawthornCat · 货架",
+    "description": "演示、页面与小作品的入口。",
     "footer": "HawthornCat Presentation"
   },
   "categories": [
@@ -28,9 +28,15 @@
       "description": "随手可用的小工具与转换器。",
       "links": [
         {
-          "title": "MD 转 PDF 转换器 1.7",
-          "description": "ZEZ-MD转换器：Markdown 转 PDF，支持公式与代码高亮。",
-          "url": "web/tool/md_to_pdf转换器1.7.html",
+          "title": "MD 转 PDF 转换器 1.8",
+          "description": "ZEZ-MD转换器 v1.8：Markdown 转 PDF，支持公式、代码高亮与表格合并。",
+          "url": "web/tool/md_to_pdf转换器1.8.html",
+          "tag": "TOOL"
+        },
+        {
+          "title": "Mermaid 小画板 1.0",
+          "description": "把 Mermaid 代码转成 PNG / SVG 图片。",
+          "url": "web/tool/mm_to_png转换器1.0.html",
           "tag": "TOOL"
         }
       ]

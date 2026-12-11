@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>目录</title>
+<title>货架</title>
 <style>
   :root {
     --bg: #0a0c0f;
@@ -292,12 +292,12 @@
 <body>
   <div class="page">
     <header class="masthead">
-      <div class="eyebrow"><span class="dot"></span>Collection / 目录</div>
-      <h1 id="site-title">目录</h1>
+      <div class="eyebrow"><span class="dot"></span>Collection / 货架</div>
+      <h1 id="site-title">货架</h1>
       <p class="lede" id="site-desc"></p>
     </header>
 
-    <div class="status" id="status" role="status" aria-live="polite">正在读取目录…</div>
+    <div class="status" id="status" role="status" aria-live="polite">正在读取货架…</div>
     <main class="catalog" id="catalog" hidden></main>
 
     <footer>
@@ -388,7 +388,7 @@
   function render(data) {
     var site = data.site || {};
 
-    var pageTitle = site.title || '目录';
+    var pageTitle = site.title || '货架';
     titleEl.textContent = pageTitle;
     document.title = pageTitle;
     descEl.textContent = site.description || '';
@@ -407,7 +407,7 @@
   function load() {
     statusEl.hidden = false;
     statusEl.classList.remove('is-error');
-    statusEl.textContent = '正在读取目录…';
+    statusEl.textContent = '正在读取货架…';
 
     if (window.location.protocol === 'file:') {
       showError(
@@ -427,7 +427,7 @@
         render(data);
       })
       .catch(function (error) {
-        showError('目录加载失败：' + error.message + '。请检查 json/links.json 是否存在且为合法 JSON。', true);
+        showError('货架加载失败：' + error.message + '。请检查 json/links.json 是否存在且为合法 JSON。', true);
       });
   }
 

@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🌸 Mermaid 小画板</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<style>
+  :root{
+    --pink:#ffb3d1;
+    --pink-soft:#ffe3f0;
+    --purple:#c9b6ff;
+    --text:#5f4b63;
+    --text-soft:#9a8aa0;
+    --shadow:0 10px 30px rgba(255,160,200,.18), 0 2px 6px rgba(180,150,200,.08);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+
+  body{
+    font-family:"Comic Sans MS","Chalkboard SE","PingFang SC","Hiragino Sans GB","Microsoft YaHei",ui-rounded,system-ui,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(circle at 12% 8%, #ffe6f3 0%, transparent 42%),
+      radial-gradient(circle at 88% 6%, #e6f2ff 0%, transparent 40%),
+      radial-gradient(circle at 70% 95%, #e6fbf3 0%, transparent 45%),
+      #fdfaff;
+    background-attachment:fixed;
+    padding:16px;
+    overflow:hidden;
+  }
+
+  .app{
+    max-width:1440px;
+    margin:0 auto;
+    height:calc(100vh - 32px);
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+    padding:10px 18px;
+    background:rgba(255,255,255,.78);
+    border:2px solid var(--pink-soft);
+    border-radius:20px;
+    box-shadow:var(--shadow);
+    backdrop-filter:blur(8px);
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand h1{font-size:19px;margin:0;letter-spacing:.5px;font-weight:700;}
+  .logo{font-size:22px;display:inline-block;animation:bob 3s ease-in-out infinite;}
+  @keyframes bob{
+    0%,100%{transform:translateY(0) rotate(-5deg);}
+    50%{transform:translateY(-4px) rotate(7deg);}
+  }
+
+  .actions{display:flex;gap:8px;flex-wrap:wrap;}
+  .btn{
+    font:inherit;
+    font-size:14px;
+    padding:8px 16px;
+    border-radius:999px;
+    border:2px solid #ffd9ea;
+    background:#fff;
+    color:var(--text);
+    cursor:pointer;
+    user-select:none;
+    box-shadow: 0 4px 0 #ffe3f0;
+    transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.12s ease,
+                background 0.2s ease;
+    white-space:nowrap;
+  }
+  .btn:hover{
+    background:#fff8fc;
+    box-shadow: 0 4px 0 #ffe3f0,
+                0 0 14px rgba(255, 150, 190, 0.7);
+  }
+  .btn:active{
+    transform: translateY(4px);
+    box-shadow: 0 0 0 transparent;
+  }
+  .btn-primary{
+    background:linear-gradient(135deg,#ffd0e4,#ffe9c7);
+    border-color:#ffc2dd;
+    font-weight:700;
+    box-shadow: 0 4px 0 #ffc2dd;
+  }
+  .btn-primary:hover{
+    background:linear-gradient(135deg,#ffc2dd,#ffe0b3);
+    box-shadow: 0 4px 0 #ffc2dd,
+                0 0 18px rgba(255, 194, 221, 0.9);
+  }
+  .btn-primary:active{
+    transform: translateY(4px);
+    box-shadow: 0 0 0 transparent;
+  }
+
+  .workspace{flex:1;min-height:0;display:flex;gap:14px;}
+
+  .pane{
+    flex:1;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    background:#fff;
+    border:2px solid var(--pink-soft);
+    border-radius:20px;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+
+  .pane-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    padding:10px 16px;
+    font-size:13.5px;
+    color:#8a7690;
+    background:linear-gradient(180deg,#fff6fb,#fff);
+    border-bottom:2px dashed var(--pink-soft);
+    flex-shrink:0;
+  }
+  .hint{font-size:11.5px;color:#c0aec6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  #editor{
+    flex:1;
+    width:100%;
+    border:none;
+    outline:none;
+    resize:none;
+    padding:16px 18px;
+    font-family:"JetBrains Mono","Fira Code",Consolas,"Courier New",monospace;
+    font-size:13.5px;
+    line-height:1.75;
+    color:#6a5470;
+    background:#fffdfe;
+    tab-size:2;
+  }
+  #editor::selection{background:#ffe3f0;}
+
+  .preview{
+    flex:1;
+    overflow:auto;
+    display:flex;
+    padding:22px;
+    background:
+      radial-gradient(#ffe9f4 1.2px, transparent 1.2px) 0 0/18px 18px,
+      #fffdfe;
+  }
+  .preview svg{
+    max-width:100%;
+    height:auto;
+    display:block;
+    margin:auto;
+  }
+
+  .error{
+    margin:auto;
+    padding:16px 20px;
+    border-radius:16px;
+    background:#fff2f7;
+    border:2px dashed #ffc2dd;
+    color:#c2679a;
+    font-size:13px;
+    line-height:1.6;
+    max-width:100%;
+    white-space:pre-wrap;
+    word-break:break-word;
+    font-family:Consolas,monospace;
+  }
+
+  .toast{
+    position:fixed;
+    left:50%;
+    bottom:28px;
+    transform:translate(-50%,20px);
+    background:#fff;
+    border:2px solid #ffd9ea;
+    color:#8a6b93;
+    padding:10px 22px;
+    border-radius:999px;
+    font-size:14px;
+    box-shadow:0 10px 26px rgba(255,150,190,.28);
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s ease, transform .25s ease;
+    z-index:99;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+
+  ::-webkit-scrollbar{width:10px;height:10px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{
+    background:#ffd9ea;
+    border-radius:999px;
+    border:3px solid transparent;
+    background-clip:padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover{
+    background:#ffc2dd;
+    background-clip:padding-box;
+    border:3px solid transparent;
+  }
+
+  @media (max-width:900px){
+    body{overflow:auto;}
+    .app{height:auto;}
+    .workspace{flex-direction:column;}
+    .pane{height:52vh;}
+    .brand h1{font-size:16px;}
+    .btn{font-size:13px;padding:7px 13px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🌸</span>
+      <h1>Mermaid 小画板</h1>
+    </div>
+    <div class="actions">
+      <button id="btnTheme" class="btn btn-primary">🎨 切换风格</button>
+      <button id="btnSvg" class="btn">⬇️ SVG</button>
+      <button id="btnPng" class="btn">🖼️ PNG</button>
+      <button id="btnCopy" class="btn">📋 复制</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="pane">
+      <div class="pane-head">
+        <span>📝 代码</span>
+        <span class="hint">Ctrl / ⌘ + Enter 立即渲染</span>
+      </div>
+      <textarea id="editor" spellcheck="false"></textarea>
+    </section>
+
+    <section class="pane">
+      <div class="pane-head">
+        <span>🎨 预览：<span id="themeName">甜心粉 🌸</span></span>
+        <span class="hint" id="status"></span>
+      </div>
+      <div class="preview" id="preview"></div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   1. 默认示例代码
+   ========================================================= */
+const DEFAULT_CODE = `graph TD
+    subgraph "逻辑视角（列表）"
+    L["列表: 10, 20, 30"]
+    end
+
+    subgraph "物理视角（数组在内存中）"
+    M1000["地址1000 (基址 base): 10"] --- M1004["地址1004: 20"] --- M1008["地址1008: 30"]
+    end
+
+    L -.->|"映射"| M1000
+`;
+
+/* =========================================================
+   2. DOM
+   ========================================================= */
+const editor      = document.getElementById('editor');
+const preview     = document.getElementById('preview');
+const statusEl    = document.getElementById('status');
+const toastEl     = document.getElementById('toast');
+const themeNameEl = document.getElementById('themeName');
+
+editor.value = DEFAULT_CODE;
+
+/* =========================================================
+   3. 工具函数
+   ========================================================= */
+function escapeHtml(str){
+  return String(str).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+let toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1900);
+}
+
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/* =========================================================
+   4. 主题（风格）—— 仅影响 Mermaid 图表
+   ========================================================= */
+const themes = [
+  {
+    key: 'pink',
+    name: '甜心粉 🌸',
+    vars: {
+      primaryColor: '#fff0f7', primaryTextColor: '#5f4b63', primaryBorderColor: '#ffb3d1',
+      lineColor: '#c9a7d8', secondaryColor: '#eef6ff', tertiaryColor: '#f3fff9',
+      clusterBkg: '#fdf5ff', clusterBorder: '#e3d0ff', edgeLabelBackground: '#ffffff'
+    }
+  },
+  {
+    key: 'mint',
+    name: '薄荷绿 🌿',
+    vars: {
+      primaryColor: '#e8fbf3', primaryTextColor: '#3b5e4c', primaryBorderColor: '#a3e6c9',
+      lineColor: '#7bc9a6', secondaryColor: '#e6f2ff', tertiaryColor: '#fff6d9',
+      clusterBkg: '#f0fff9', clusterBorder: '#a3e6c9', edgeLabelBackground: '#ffffff'
+    }
+  },
+  {
+    key: 'dark',
+    name: '暗夜紫 🌙',
+    vars: {
+      primaryColor: '#2a2438', primaryTextColor: '#e0d8f0', primaryBorderColor: '#8a6fbf',
+      lineColor: '#b8a6d9', secondaryColor: '#1e293b', tertiaryColor: '#1a2f2a',
+      clusterBkg: '#1e192a', clusterBorder: '#4a3f66', edgeLabelBackground: '#2a2438'
+    }
+  }
+];
+
+let currentTheme = 0;
+
+/* 基础字体等公共配置 */
+const FONT_FAMILY = '"Comic Sans MS","PingFang SC","Microsoft YaHei",ui-rounded,sans-serif';
+
+/* 通用初始化函数 —— htmlLabels 可选择 */
+function initMermaid(themeIndex, htmlLabels){
+  const t = themes[themeIndex];
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: 'loose',
+    theme: 'base',
+    themeVariables: {
+      fontFamily: FONT_FAMILY,
+      fontSize: '15px',
+      ...t.vars
+    },
+    flowchart: {
+      curve: 'basis',
+      htmlLabels: htmlLabels,
+      padding: 16,
+      nodeSpacing: 45,
+      rankSpacing: 45
+    }
+  });
+}
+
+function applyTheme(index){
+  const t = themes[index];
+  themeNameEl.textContent = t.name;
+  initMermaid(index, true);   // 预览用 htmlLabels，效果更好
+  renderDiagram();
+}
+
+/* =========================================================
+   5. 渲染（预览）
+   ========================================================= */
+let renderSeq = 0;
+let rendering = false;
+let pending   = false;
+
+async function renderDiagram(){
+  if (rendering){ pending = true; return; }
+  rendering = true;
+
+  const code = editor.value.trim();
+
+  if (!code){
+    preview.innerHTML = '<div class="error">空空如也～写点什么吧 🌱</div>';
+    statusEl.textContent = '';
+    rendering = false;
+    return;
+  }
+
+  statusEl.textContent = '⏳ 渲染中…';
+  const id = 'mmd-' + (++renderSeq);
+
+  try{
+    const { svg } = await mermaid.render(id, code);
+    preview.innerHTML = svg;
+
+    const el = preview.querySelector('svg');
+    if (el){
+      const vb = el.getAttribute('viewBox');
+      if (vb){
+        const p = vb.trim().split(/[\s,]+/).map(Number);
+        if (p.length === 4 && p[2] > 0){
+          el.style.maxWidth = Math.ceil(p[2]) + 'px';
+        }
+      }
+      el.style.width = '100%';
+      el.style.height = 'auto';
+      el.removeAttribute('height');
+    }
+    statusEl.textContent = '✅ 渲染成功';
+  }catch(err){
+    document.getElementById(id)?.remove();
+    document.getElementById('d' + id)?.remove();
+
+    const msg = (err && (err.message || err.str || err)) || '未知错误';
+    preview.innerHTML =
+      '<div class="error">😢 语法出了点小问题：\n\n' + escapeHtml(msg) + '</div>';
+    statusEl.textContent = '⚠️ 有错误';
+  }
+
+  rendering = false;
+  if (pending){ pending = false; renderDiagram(); }
+}
+
+/* =========================================================
+   6. 导出核心：重新渲染一份「纯 SVG 文字」的图（htmlLabels: false）
+      —— 这样转 PNG 时文字才能正常绘制
+   ========================================================= */
+async function buildExportSvg(){
+  const code = editor.value.trim();
+  if (!code) return null;
+
+  // 切换为导出模式（无 HTML 标签）
+  initMermaid(currentTheme, false);
+
+  let svgText = '';
+  try{
+    const id = 'export-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
+    const result = await mermaid.render(id, code);
+    svgText = result.svg;
+  }catch(e){
+    // 恢复预览模式
+    initMermaid(currentTheme, true);
+    renderDiagram();
+    return null;
+  }
+
+  // 恢复预览模式
+  initMermaid(currentTheme, true);
+  renderDiagram();
+
+  // 解析 SVG，规范化尺寸、加白底
+  const tempDiv = document.createElement('div');
+  tempDiv.innerHTML = svgText;
+  const svgEl = tempDiv.querySelector('svg');
+  if (!svgEl) return null;
+
+  svgEl.removeAttribute('style');
+  svgEl.removeAttribute('width');
+  svgEl.removeAttribute('height');
+
+  let w = 800, h = 600;
+  const vb = svgEl.getAttribute('viewBox');
+  if (vb){
+    const p = vb.trim().split(/[\s,]+/).map(Number);
+    if (p.length === 4 && p[2] > 0 && p[3] > 0){ w = p[2]; h = p[3]; }
+  }
+
+  svgEl.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  svgEl.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
+  svgEl.setAttribute('width',  Math.ceil(w));
+  svgEl.setAttribute('height', Math.ceil(h));
+  if (!vb) svgEl.setAttribute('viewBox', `0 0 ${Math.ceil(w)} ${Math.ceil(h)}`);
+
+  // 白底
+  const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  bg.setAttribute('x', '0');
+  bg.setAttribute('y', '0');
+  bg.setAttribute('width', '100%');
+  bg.setAttribute('height', '100%');
+  bg.setAttribute('fill', '#ffffff');
+  svgEl.insertBefore(bg, svgEl.firstChild);
+
+  return {
+    str: new XMLSerializer().serializeToString(svgEl),
+    width:  Math.ceil(w),
+    height: Math.ceil(h)
+  };
+}
+
+/* =========================================================
+   7. 导出 SVG
+   ========================================================= */
+document.getElementById('btnSvg').addEventListener('click', async () => {
+  if (!editor.value.trim()){ toast('还没有图可以下载哦 🐣'); return; }
+  statusEl.textContent = '⏳ 生成 SVG…';
+
+  const d = await buildExportSvg();
+  if (!d){ toast('生成失败，请检查语法 😢'); statusEl.textContent = '⚠️ 有错误'; return; }
+
+  downloadBlob(
+    new Blob([d.str], { type: 'image/svg+xml;charset=utf-8' }),
+    'mermaid-diagram.svg'
+  );
+  toast('SVG 下载好啦 ✨');
+  statusEl.textContent = '✅ 已导出 SVG';
+});
+
+/* =========================================================
+   8. 导出 PNG（高清 + 白底 + 文字正常显示）
+   ========================================================= */
+document.getElementById('btnPng').addEventListener('click', async () => {
+  if (!editor.value.trim()){ toast('还没有图可以下载哦 🐣'); return; }
+  statusEl.textContent = '⏳ 生成 PNG…';
+
+  const d = await buildExportSvg();
+  if (!d){ toast('生成失败，请检查语法 😢'); statusEl.textContent = '⚠️ 有错误'; return; }
+
+  const svgBlob = new Blob([d.str], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  const img = new Image();
+
+  img.onload = () => {
+    // 高清：按宽度算缩放比例，最少 2 倍，最多 3 倍
+    const scale = Math.min(3, Math.max(2, 1600 / d.width));
+    const canvas = document.createElement('canvas');
+    canvas.width  = Math.round(d.width  * scale);
+    canvas.height = Math.round(d.height * scale);
+
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    URL.revokeObjectURL(url);
+
+    canvas.toBlob(blob => {
+      if (!blob){
+        toast('转换失败，试试下载 SVG 吧 😿');
+        statusEl.textContent = '⚠️ PNG 失败';
+        return;
+      }
+      downloadBlob(blob, 'mermaid-diagram.png');
+      toast('PNG 下载好啦 🖼️');
+      statusEl.textContent = '✅ 已导出 PNG';
+    }, 'image/png');
+  };
+
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    toast('PNG 转换失败，请改用 SVG 😿');
+    statusEl.textContent = '⚠️ PNG 失败';
+  };
+
+  img.src = url;
+});
+
+/* =========================================================
+   9. 复制代码
+   ========================================================= */
+document.getElementById('btnCopy').addEventListener('click', async () => {
+  const text = editor.value;
+  try{
+    await navigator.clipboard.writeText(text);
+    toast('代码已复制 📋');
+  }catch(e){
+    editor.focus();
+    editor.select();
+    try{ document.execCommand('copy'); toast('代码已复制 📋'); }
+    catch(_){ toast('复制失败，请手动选择 😢'); }
+  }
+});
+
+/* =========================================================
+   10. 切换风格
+   ========================================================= */
+document.getElementById('btnTheme').addEventListener('click', () => {
+  currentTheme = (currentTheme + 1) % themes.length;
+  applyTheme(currentTheme);
+  toast('切换到 ' + themes[currentTheme].name);
+});
+
+/* =========================================================
+   11. 输入自动渲染 + 快捷键
+   ========================================================= */
+let inputTimer = null;
+editor.addEventListener('input', () => {
+  clearTimeout(inputTimer);
+  statusEl.textContent = '✏️ 输入中…';
+  inputTimer = setTimeout(renderDiagram, 600);
+});
+
+editor.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
+    e.preventDefault();
+    clearTimeout(inputTimer);
+    renderDiagram();
+  }
+  if (e.key === 'Tab'){
+    e.preventDefault();
+    const s = editor.selectionStart;
+    const t = editor.selectionEnd;
+    editor.value = editor.value.slice(0, s) + '  ' + editor.value.slice(t);
+    editor.selectionStart = editor.selectionEnd = s + 2;
+  }
+});
+
+/* =========================================================
+   12. 启动
+   ========================================================= */
+applyTheme(0);
+</script>
+</body>
+</html>

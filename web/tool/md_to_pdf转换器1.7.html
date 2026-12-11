@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZEZ-MD转换器</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+<style>
+  :root{
+    --bg:#f5f5f7; --panel:#fff; --border:#e2e2e5;
+    --text:#1a1a1a; --muted:#6b7280; --accent:#2563eb;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    display:flex;flex-direction:column;
+    font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--text);
+  }
+
+  header{
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:8px 14px;background:var(--panel);
+    border-bottom:1px solid var(--border);
+  }
+  header .title{font-weight:600;font-size:14px;margin-right:4px}
+  label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+  select,input{
+    font:inherit;font-size:12px;padding:3px 6px;
+    border:1px solid var(--border);border-radius:5px;
+    background:#fff;color:var(--text);outline:none;
+  }
+  input[type=number]{width:60px}
+  input[type=checkbox]{accent-color:var(--accent)}
+  .spacer{flex:1}
+  button{
+    font:inherit;font-size:13px;padding:6px 16px;border:none;
+    border-radius:6px;background:var(--accent);color:#fff;cursor:pointer;
+  }
+  button.ghost{background:#eef2ff;color:var(--accent)}
+
+  main{flex:1;display:flex;min-height:0}
+  #editor{
+    width:50%;border:none;border-right:1px solid var(--border);
+    padding:18px 20px;resize:none;outline:none;
+    font-family:"JetBrains Mono",Consolas,monospace;
+    font-size:13px;line-height:1.75;
+    background:var(--panel);color:var(--text);
+  }
+  #preview{
+    width:50%;overflow-y:auto;padding:18px 28px 80px;
+    background:var(--panel);line-height:1.75;font-size:15px;
+  }
+
+  #preview h1,#preview h2,#preview h3,#preview h4{
+    line-height:1.3;margin:1.2em 0 .6em;font-weight:600;
+  }
+  #preview h1{font-size:1.9em;color:#0047AB;}
+  #preview h2{font-size:1.5em;color:#2E74B5;}
+  #preview h3{font-size:1.25em}
+  #preview p{margin:0 0 1em}
+  #preview a{color:var(--accent);text-decoration:none}
+  #preview ul,#preview ol{padding-left:1.6em;margin:0 0 1em}
+  #preview li{margin:.25em 0}
+
+  /* ===== 行内代码 ===== */
+  #preview code{
+    font-family:"JetBrains Mono","Cascadia Code",Consolas,monospace;
+    font-size:.88em;
+    background:#f4f4f5;padding:.15em .35em;border-radius:3px;
+    color:#a31515;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+
+  /* ===== 代码块（VS Code Light 风格） ===== */
+  #preview pre{
+    background:#f6f8fa;
+    border:1px solid #e2e8f0;
+    padding:12px 14px;border-radius:6px;overflow-x:auto;
+    tab-size:4;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  #preview pre code{
+    display:block;
+    background:none;padding:0;border-radius:0;
+    color:#24292e;
+    font-size:.85em;
+    line-height:1.65;
+
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "calt" 0;
+
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+
+  /* --- 语法着色（对照 VS Code Light+） --- */
+  #preview .hljs-comment,
+  #preview .hljs-quote{ color:#008000; font-style:italic; }
+
+  #preview .hljs-keyword,
+  #preview .hljs-selector-tag,
+  #preview .hljs-literal,
+  #preview .hljs-doctag,
+  #preview .hljs-name,
+  #preview .hljs-meta .hljs-keyword{ color:#0000ff; }
+
+  #preview .hljs-string,
+  #preview .hljs-regexp,
+  #preview .hljs-addition,
+  #preview .hljs-meta .hljs-string{ color:#a31515; }
+
+  #preview .hljs-number,
+  #preview .hljs-symbol,
+  #preview .hljs-bullet{ color:#098658; }
+
+  #preview .hljs-title,
+  #preview .hljs-title.function_,
+  #preview .hljs-section{ color:#795e26; }
+
+  #preview .hljs-type,
+  #preview .hljs-title.class_,
+  #preview .hljs-built_in,
+  #preview .hljs-class .hljs-title{ color:#267f99; }
+
+  #preview .hljs-attr,
+  #preview .hljs-attribute,
+  #preview .hljs-variable,
+  #preview .hljs-template-variable,
+  #preview .hljs-selector-attr,
+  #preview .hljs-selector-class,
+  #preview .hljs-selector-id,
+  #preview .hljs-property{ color:#001080; }
+
+  #preview .hljs-meta{ color:#808080; }
+  #preview .hljs-tag{ color:#800000; }
+  #preview .hljs-deletion{ color:#a31515; }
+  #preview .hljs-emphasis{ font-style:italic; }
+  #preview .hljs-strong{ font-weight:700; }
+  #preview .hljs-link{ color:#2563eb; text-decoration:underline; }
+
+  /* ===== 其它块级元素 ===== */
+  #preview blockquote {
+    margin: 0 0 1em;
+    padding: 0.9em 1em 0.4em 1em; 
+    border-left: 4px solid #d0d7de;
+    color: #57606a;
+  }
+  #preview table{border-collapse:collapse;width:100%;margin-bottom:1em}
+  #preview th,#preview td{
+    border:1px solid #d0d7de;
+    padding:6px 10px;
+    text-align:left;
+    word-break: break-all;       /* 👈 核心：遇到长 URL 或无空格字符串强制换行 */
+    overflow-wrap: anywhere;     /* 👈 现代浏览器兼容写法，尽量在任意字符处断开 */
+  }
+  #preview th{
+    background:#f6f8fa;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  #preview img{max-width:100%}
+  #preview hr{border:none;border-top:1px solid #e5e7eb;margin:2em 0}
+  #preview .center-title{
+    text-align:center;
+    font-size:2.2em;
+    font-weight:700;
+    margin:0.8rem 0 0.8rem;
+    color:#011025;
+    page-break-after:avoid;
+    break-after:avoid;
+  }
+  /* KaTeX 打印适配 */
+  .katex-display{
+    overflow-x:auto; overflow-y:hidden;
+    padding:4px 0; margin:1em 0;
+  }
+  .katex-error{color:#c00}
+  /* ===== ```show 块：内容正常渲染，外形像代码块 ===== */
+  #preview .show-box{
+    background:#f6f8fa;
+    border:1px solid #e2e8f0;
+    border-left:4px solid #2563eb;
+    border-radius:6px;
+    padding:10px 16px;
+    margin:0 0 1em;
+    overflow-x:auto;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  #preview .show-box > :first-child{margin-top:0}
+  #preview .show-box > :last-child{margin-bottom:0}
+  /* ===== ```warn 块：内容正常渲染，橙色边框 ===== */
+  #preview .warn-box{
+    background:#fff8f0;
+    border:1px solid #f5d5b8;
+    border-left:4px solid #f59e0b;
+    border-radius:6px;
+    padding:10px 16px;
+    margin:0 0 1em;
+    overflow-x:auto;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  #preview .warn-box > :first-child{margin-top:0}
+  #preview .warn-box > :last-child{margin-bottom:0}
+
+  /* warn 块内部代码块也换橙色边框 */
+  #preview .warn-box pre{
+    background:#fff;
+    border:1px solid #f5d5b8;
+  }
+
+  /* ===== ```merge 表格：合并单元格 ===== */
+  #preview .merge-table th,
+  #preview .merge-table td{
+    vertical-align: middle;
+  }
+  #preview .merge-table td.merge-error{
+    color:#b91c1c;
+    background:#fef2f2;
+    font-size:.9em;
+  }
+  #preview .merge-error{
+    color:#b91c1c;
+    font-size:.9em;
+  }
+
+
+  /* ===== 渲染 HTML 的 iframe 容器 ===== */
+  /* 默认不加外框，避免与内容自带的边框（如绿色虚线框）叠成两层 */
+  #preview .html-frame{
+    margin:0 0 1em;
+    border-radius:6px;
+    overflow:hidden;
+    background:#fff;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+  }
+  /* 需要图框时，用 ```render framed */
+  #preview .html-frame--framed{
+    border:1px solid #e2e8f0;
+  }
+  #preview .html-frame iframe{
+    display:block;
+    width:100%;
+    height:100px;
+    border:none;
+    background:#fff;
+  }
+
+  /* ===== ```mermaid 图 ===== */
+  #preview .mermaid-block{
+    margin:0 0 1em;
+    text-align:center;
+    overflow-x:auto;
+  }
+  #preview .mermaid-block svg{
+    max-width:100%;
+    height:auto;
+  }
+  #preview .mermaid-error{
+    color:#b91c1c;
+    background:#fef2f2;
+    border:1px solid #fecaca;
+    border-radius:6px;
+    padding:10px 12px;
+    text-align:left;
+    font-size:.9em;
+  }
+  #preview .mermaid-error__title{
+    font-weight:600;
+    margin-bottom:4px;
+  }
+  #preview .mermaid-error__msg{
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  #preview .mermaid-error details{
+    margin-top:6px;
+  }
+  #preview .mermaid-error summary{
+    cursor:pointer;
+    color:#7f1d1d;
+  }
+  #preview .mermaid-error pre{
+    margin:6px 0 0;
+    white-space:pre-wrap;
+    word-break:break-word;
+    background:#fff;
+    border:1px solid #fecaca;
+    border-radius:4px;
+    padding:8px;
+    color:#7f1d1d;
+    font-size:.85em;
+  }
+
+  @media print {
+    @page { margin: 20mm; }
+    header, #editor { display: none !important; }
+    html, body { height: auto; background: #fff; }
+    main { display: block; }
+    #preview {
+      width:100%; padding:0; overflow:visible;
+    }
+    h1,h2,h3,h4 { page-break-after: avoid; break-after: avoid; }
+    pre, blockquote, table, .katex-display, img, .show-box, .warn-box, .html-frame, .mermaid-block {
+      page-break-inside: avoid; break-inside: avoid;
+    }
+    /* 保证代码块底色与高亮色被打印出来 */
+    pre, pre code, pre * , code, th {
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="title">MD → PDF</span>
+
+  <label>字号
+    <input type="number" id="fontSize" value="14" min="8" max="30" step="1"> pt
+  </label>
+
+  <label>边距
+    <input type="number" id="margin" value="20" min="0" max="60" step="1"> mm
+  </label>
+
+  <label>行高
+    <input type="number" id="lineHeight" value="1.7" min="1" max="3" step="0.1">
+  </label>
+
+  <label>字体
+    <select id="fontFamily">
+      <option value='-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif'>无衬线</option>
+      <option value='"Songti SC","SimSun","Noto Serif CJK SC",serif'>衬线 / 宋体</option>
+      <option value='"Microsoft YaHei","PingFang SC",sans-serif'>微软雅黑 / 苹方</option>
+      <option value='"KaiTi","Kaiti SC",serif'>楷体</option>
+      <option value='"JetBrains Mono",Consolas,monospace'>等宽</option>
+    </select>
+  </label>
+
+  <span class="spacer"></span>
+  <button class="ghost" id="clearBtn">清空</button>
+  <button id="exportBtn">导出 PDF</button>
+</header>
+
+<main>
+  <textarea id="editor" spellcheck="false"></textarea>
+  <div id="preview"></div>
+</main>
+
+<script>
+const FENCE = '```';
+const DEFAULT_MD = String.raw`===ZEZ-MarkDown 使用手册===
+
+# 一、简介
+- 左侧编辑，右侧实时预览
+- 代码块语法高亮（VS Code Light 风格）
+- 顶部调参数，点击「导出 PDF」
+- 兼容传统 markdown 并添加了特殊机制
+
+# 二、普通机制
+## （一）文本
+> 这是标注文本
+
+**这是加粗**   
+*这是斜体*   
+***这是加粗斜体***
+  
+## （二）公式
+
+### 行内公式
+支持 $x \to x_0$ （@@BT@@$@@BT@@写法）， 与\( \frac{\infty}{\infty} \)（@@BT@@\[\]@@BT@@写法） 
+
+### 块级公式
+@@BT@@$@@BT@@写法：
+$$
+\forall \varepsilon>0,\ \exists \delta>0,\quad
+0<|x-x_0|<\delta \Rightarrow |f(x)-A|<\varepsilon
+$$
+@@BT@@\[\]@@BT@@写法：
+\[
+\lim_{x\to 0}\frac{e^x-1-x}{x^2}
+\]
+
+## （三）代码
+${FENCE}python
+# 代码高亮示例
+import math
+
+def hello(name: str) -> None:
+    """打印问候语"""
+    print(f"Hello, {name}!")
+
+class Circle:
+    def __init__(self, r):
+        self.r = r
+    def area(self):
+        return math.pi * self.r ** 2
+${FENCE}
+
+${FENCE}javascript
+// 快排
+function quickSort(arr) {
+  if (arr.length <= 1) return arr;
+  const [p, ...rest] = arr;
+  return [
+    ...quickSort(rest.filter(x => x < p)),
+    p,
+    ...quickSort(rest.filter(x => x >= p))
+  ];
+}
+${FENCE}
+
+## （四）表格
+
+| 表格 | 说明 |
+| --- | --- |
+| 项目A | 略 |
+| 项目B | 略 |
+
+
+# 三、特殊机制
+
+## （一）更强的表格
+
+>**支持合并单元格**：在想要被合并的单元格中写 with above/below/left/right 即可。   
+>不合理的合并会受到警告。
+
+${FENCE}merge
+| 项目 | 上半年 | 下半年 |
+| --- | --- | --- |
+| 研发 | 120 | 150 |
+| 合计 | with right | 80 |
+${FENCE}
+
+
+## （二）更多文本框
+
+
+${FENCE}show
+特有的蓝色标注格式
+${FENCE}
+${FENCE}warn
+特有的橙色标注格式
+${FENCE}
+
+## （三）更自由的渲染
+
+${FENCE}mermaid
+flowchart LR
+  A["$$x^2$$"] --> B["$$\frac{1}{2}$$"]
+  A --> C["$$\sqrt{x+3}$$"]
+${FENCE}
+
+${FENCE}render
+<div class="green-box">
+  <strong>绿色虚线文本框</strong>
+  <p>这是放在 render 里的 HTML 片段。边框是绿色虚线，内容按自身高度自动撑开，不会出现滚动条。</p>
+</div>
+
+<style>
+  .green-box{
+    border: 2px dashed #22c55e;
+    background: #f0fdf4;
+    border-radius: 10px;
+    padding: 18px 22px;
+    color: #166534;
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    line-height: 1.8;
+  }
+  .green-box strong{
+    display: block;
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+  .green-box p{
+    margin: 0;
+    font-size: 15px;
+  }
+</style>
+${FENCE}
+
+`.replace(/@@BT@@/g, '`');
+
+const $ = id => document.getElementById(id);
+const editor  = $('editor');
+const preview = $('preview');
+
+/* ================= 预处理 ================= */
+/* 作用：
+   1) 保护代码块 / 行内代码
+   2) ===文字===  → 居中大标题
+   3) \[ ... \]   → 用 KaTeX 直接渲染为块级公式 HTML
+   4) \( ... \)   → 用 KaTeX 直接渲染为行内公式 HTML
+*/
+function renderMarkdown(src) {
+  const parts = [];
+  const normalized = normalizeMath(src, parts);
+  let html = marked.parse(normalized);
+  // 块级片段移除 marked 自动添加的段落外壳，再还原其余行内公式。
+  html = html.replace(/<p>\s*\u0003P(\d+)\u0003\s*<\/p>/g, (match, i) => {
+    const part = parts[Number(i)];
+    return part && part.block ? part.html : match;
+  });
+  html = html.replace(/\u0003P(\d+)\u0003/g, (_, i) => parts[Number(i)].html);
+  return html;
+}
+
+function normalizeMath(src, parts = []) {
+  const codes = [];
+  const boxes = [];   // 统一存 show / warn
+
+  // 0) 先提取 ```show / ```warn / ```merge 块（必须在保护普通代码块之前）
+  let text = src.replace(
+    /^[ \t]*(```show|```warn|```merge)[^\n]*\n([\s\S]*?)^[ \t]*```[ \t]*$/gm,
+    (_, fence, body) => {
+      boxes.push({
+        type: fence.replace(/^```/, ''),
+        body
+      });
+      return `\u0002${boxes.length - 1}\u0002`;
+    }
+  );
+
+  // 1) 保护普通代码块 / 行内代码
+  text = text.replace(
+    /```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`/g,
+    m => {
+      codes.push(m);
+      return `\u0000${codes.length - 1}\u0000`;
+    }
+  );
+
+  // 2) ===文字=== 居中大标题
+  text = text.replace(
+    /^[ \t]*===(.+?)===[ \t]*$/gm,
+    (_, title) => `\n<div class="center-title">${title.trim()}</div>\n`
+  );
+
+  function saveMath(body, displayMode) {
+    // 兼容原文 $\(f(x)\)$ 等重复包裹：公式内部不应再含数学环境边界。
+    body = body.replace(/\\[()[\]]/g, '');
+    const html = katex.renderToString(body.trim(), {
+      displayMode,
+      throwOnError: false,
+      output: 'html'
+    });
+    const index = parts.length;
+    parts.push({ html, block: displayMode });
+    return `\u0003P${index}\u0003`;
+  }
+
+  // 一次扫描四种数学环境；替换结果不会再次进入其他公式匹配。
+  // 尤其避免先处理 \\(…\\)，再把其生成的 HTML 当成 $…$ 的内容。
+  text = text.replace(
+    /(?<!\\)(?:\$\$([\s\S]+?)\$\$|\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$(?!\$)([^$\n]*?\S[^$\n]*?)\$(?!\d))/g,
+    (match, dollarsBlock, bracketsBlock, parenthesesInline, dollarsInline) => {
+      const displayMode = dollarsBlock !== undefined || bracketsBlock !== undefined;
+      const body = dollarsBlock ?? bracketsBlock ?? parenthesesInline ?? dollarsInline;
+      const token = saveMath(body, displayMode);
+      return displayMode ? `\n\n${token}\n\n` : token;
+    }
+  );
+
+  // 7) 还原普通代码
+  text = text.replace(/\u0000(\d+)\u0000/g, (_, i) => codes[+i]);
+
+  // 8) 处理 show / warn / merge 块
+  text = text.replace(/\u0002(\d+)\u0002/g, (_, i) => {
+    const item = boxes[+i];
+    const index = parts.length;
+
+    if (item.type === 'merge') {
+      parts.push({ html: renderMergeTable(item.body), block: true });
+    } else {
+      const innerHtml = renderMarkdown(item.body);
+      const cls = item.type === 'warn' ? 'warn-box' : 'show-box';
+      parts.push({ html: `<div class="${cls}">${innerHtml}</div>`, block: true });
+    }
+
+    return `\n\n\u0003P${index}\u0003\n\n`;
+  });
+
+  return text;
+}
+
+/* ================= ```merge 表格（单元格合并） ================= */
+/* 单元格内容为 with above / below / left / right 时，与相邻单元格合并。
+   支持链式合并；非矩形合并会标红提示。 */
+
+const MERGE_DIRECTIVE = /^with\s+(above|below|left|right)$/i;
+
+function splitTableRow(line) {
+  const inner = line.replace(/^\|/, '').replace(/\|$/, '');
+  const cells = [];
+  let buf = '';
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i];
+    if (ch === '\\' && inner[i + 1] === '|') { buf += '|'; i++; continue; }
+    if (ch === '|') { cells.push(buf.trim()); buf = ''; continue; }
+    buf += ch;
+  }
+  cells.push(buf.trim());
+  return cells;
+}
+
+function renderInlineMarkdown(src) {
+  const parts = [];
+  const normalized = normalizeMath(src, parts);
+  let html = marked.parseInline(normalized.trim());
+  html = html.replace(/\u0003P(\d+)\u0003/g, (_, i) => parts[Number(i)].html);
+  return html;
+}
+
+function renderMergeTable(body) {
+  const lines = body.split('\n').map(l => l.trim()).filter(l => /^\|.*\|$/.test(l));
+  if (lines.length < 2) {
+    return `<p class="merge-error">merge 表格至少需要表头和一行数据。</p>`;
+  }
+
+  const grid = lines.map(splitTableRow);
+  const isSeparator = row => row.every(c => /^:?-{3,}:?$/.test(c));
+  const header = grid[0];
+  let rows = grid.slice(1);
+  if (rows.length && isSeparator(rows[0])) rows = rows.slice(1);
+
+  const R = rows.length + 1;
+  const C = header.length;
+  if (!rows.length || rows.some(r => r.length !== C)) {
+    return `<p class="merge-error">merge 表格的列数不一致。</p>`;
+  }
+
+  const allRows = [header, ...rows];
+  const idx = (r, c) => r * C + c;
+  const parent = Array.from({ length: R * C }, (_, i) => i);
+  const find = x => parent[x] === x ? x : (parent[x] = find(parent[x]));
+  const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent[b] = a; };
+
+  let outOfRange = false;
+  for (let r = 0; r < R; r++) {
+    for (let c = 0; c < C; c++) {
+      const m = allRows[r][c].match(MERGE_DIRECTIVE);
+      if (!m) continue;
+      const dir = m[1].toLowerCase();
+      const nr = dir === 'above' ? r - 1 : dir === 'below' ? r + 1 : r;
+      const nc = dir === 'left' ? c - 1 : dir === 'right' ? c + 1 : c;
+      if (nr < 0 || nr >= R || nc < 0 || nc >= C) { outOfRange = true; continue; }
+      union(idx(r, c), idx(nr, nc));
+    }
+  }
+
+  const blocks = new Map();
+  for (let r = 0; r < R; r++) {
+    for (let c = 0; c < C; c++) {
+      const root = find(idx(r, c));
+      let b = blocks.get(root);
+      if (!b) {
+        b = { cells: [], minR: r, maxR: r, minC: c, maxC: c };
+        blocks.set(root, b);
+      }
+      b.cells.push([r, c]);
+      b.minR = Math.min(b.minR, r); b.maxR = Math.max(b.maxR, r);
+      b.minC = Math.min(b.minC, c); b.maxC = Math.max(b.maxC, c);
+    }
+  }
+
+  for (const b of blocks.values()) {
+    b.valid = b.cells.length === (b.maxR - b.minR + 1) * (b.maxC - b.minC + 1);
+    b.text = '';
+    const ordered = b.cells.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    for (const [r, c] of ordered) {
+      const value = allRows[r][c];
+      if (!MERGE_DIRECTIVE.test(value)) { b.text = value; break; }
+    }
+  }
+
+  const html = ['<table class="merge-table">'];
+  for (let r = 0; r < R; r++) {
+    html.push('<tr>');
+    for (let c = 0; c < C; c++) {
+      const b = blocks.get(find(idx(r, c)));
+
+      if (!b.valid) {
+        if (r === b.minR && c === b.minC) {
+          html.push(`<td colspan="${b.maxC - b.minC + 1}" rowspan="${b.maxR - b.minR + 1}" class="merge-error">合并区域不是矩形，请检查 with above/left 的写法</td>`);
+        }
+        continue;
+      }
+
+      if (r !== b.minR || c !== b.minC) continue;
+
+      const rowspan = b.maxR - b.minR + 1;
+      const colspan = b.maxC - b.minC + 1;
+      const tag = r === 0 ? 'th' : 'td';
+      const attrs = (rowspan > 1 ? ` rowspan="${rowspan}"` : '') + (colspan > 1 ? ` colspan="${colspan}"` : '');
+      html.push(`<${tag}${attrs}>${renderInlineMarkdown(b.text)}</${tag}>`);
+    }
+    html.push('</tr>');
+  }
+  html.push('</table>');
+  if (outOfRange) html.push('<p class="merge-error">有合并指令指向了表格外面，已忽略。</p>');
+  return html.join('');
+}
+
+/* ================= HTML 转义（渲染兜底用） ================= */
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+  }[c]));
+}
+
+/* ================= 代码高亮 ================= */
+function highlightCode() {
+  if (typeof hljs === 'undefined') return;
+  preview.querySelectorAll('pre code').forEach(el => {
+    // 只高亮显式标注语言的代码块
+    if (!/\blanguage-[\w+#.-]+\b/.test(el.className)) return;
+    try {
+      hljs.highlightElement(el);
+    } catch (err) {
+      console.warn('highlight failed:', err);
+    }
+  });
+}
+
+/* ================= URL 斜杠断行优化 ================= */
+function improveUrlWrapping(container) {
+  // 遍历预览区内的所有文本节点
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null, false);
+  let node;
+  const urlRegex = /(https?:\/\/[^\s<]+)/g;
+
+  while (node = walker.nextNode()) {
+    // 只处理包含 http 的文本节点，避免影响普通文本
+    if (node.nodeValue.includes('http')) {
+      // 在 URL 的每个斜杠 / 后面插入零宽空格 (\u200B)
+      node.nodeValue = node.nodeValue.replace(urlRegex, url => {
+        return url.replace(/\//g, '/\u200B');
+      });
+    }
+  }
+}
+
+
+
+/* ================= Mermaid 渲染 ================= */
+let _mermaidLoading = null;
+let _mermaidSeq = 0;
+let _mermaidSources = [];
+
+function loadMermaid() {
+  if (window.mermaid) return Promise.resolve(window.mermaid);
+  if (_mermaidLoading) return _mermaidLoading;
+
+  _mermaidLoading = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js';
+    script.onload = () => {
+      try {
+        window.mermaid.initialize({
+          startOnLoad: false,
+          theme: 'default',
+          securityLevel: 'loose',
+          fontFamily: 'inherit',
+          // 用 KaTeX 的 HTML+CSS 渲染，避免 MathML 在不同浏览器/打印时排版不一致
+          legacyMathML: true,
+          forceLegacyMathML: true
+        });
+      } catch (err) {
+        console.warn('mermaid initialize failed:', err);
+      }
+      resolve(window.mermaid);
+    };
+    script.onerror = () => reject(new Error('mermaid 脚本加载失败，请检查网络'));
+    document.head.appendChild(script);
+  });
+
+  return _mermaidLoading;
+}
+
+async function renderMermaidBlocks() {
+  const blocks = Array.from(preview.querySelectorAll('[data-mermaid-block]'));
+  if (!blocks.length) return;
+
+  // 清掉上一次 mermaid 失败时可能留在页面里的错误图，避免越积越多
+  document.querySelectorAll('body > [id^="dmmd-"]').forEach(node => node.remove());
+
+  let mermaid;
+  try {
+    mermaid = await loadMermaid();
+  } catch (err) {
+    blocks.forEach(el => {
+      el.innerHTML = `<div class="mermaid-error"><div class="mermaid-error__title">mermaid 渲染失败</div><div class="mermaid-error__msg">${escapeHtml(err.message)}</div></div>`;
+    });
+    return;
+  }
+
+  await Promise.all(blocks.map(el => {
+    // 已经画好的跳过；正在画的复用同一个 Promise，导出时可以等待
+    if (el.dataset.rendered === '1') return Promise.resolve();
+    if (el._mermaidPromise) return el._mermaidPromise;
+
+    el._mermaidPromise = (async () => {
+      const index = Number(el.getAttribute('data-mermaid-block'));
+      const code = _mermaidSources[index];
+      if (!code) return;
+
+      const stamp = String(++_mermaidSeq);
+      el.dataset.renderStamp = stamp;
+
+      try {
+        // 先 parse 校验；render 失败时会往页面插错误图，所以不要让它先跑
+        await mermaid.parse(code);
+        const { svg } = await mermaid.render('mmd-' + stamp, code);
+        // 用户可能已经重新编辑，旧元素不在页面里了就丢弃结果
+        if (!el.isConnected || el.dataset.renderStamp !== stamp) return;
+        el.innerHTML = svg;
+        el.dataset.rendered = '1';
+      } catch (err) {
+        // 只移除本次渲染可能生成的错误图，避免满屏炸弹
+        document.getElementById('mmd-' + stamp)?.remove();
+        document.getElementById('dmmd-' + stamp)?.remove();
+        if (!el.isConnected || el.dataset.renderStamp !== stamp) return;
+        const message = String((err && (err.message || err.str)) || err).split('\n')[0].slice(0, 200);
+        el.innerHTML = `<div class="mermaid-error"><div class="mermaid-error__msg">mermaid 渲染失败：${escapeHtml(message)}</div></div>`;
+        el.dataset.rendered = '1';
+      }
+    })();
+
+    return el._mermaidPromise;
+  }));
+}
+
+/* ================= HTML 渲染辅助 ================= */
+let _frameId = 0;
+function makeIframeHtml(raw, framed = false) {
+  const fid = 'f' + (++_frameId);
+
+  // 让 iframe 内部向父页面报告精确高度，并隐藏自身滚动条
+  const autoHeight = `
+<script>
+  (function(){
+    function send(){
+      // 彻底消除内部滚动条
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.height = 'auto';
+      document.body.style.height = 'auto';
+
+      // 获取内容真实高度（使用 getBoundingClientRect 更精准）
+      var h = Math.max(
+        document.body.scrollHeight,
+        document.body.getBoundingClientRect().height
+      );
+      window.parent.postMessage({type:'iframe-height', fid:'${fid}', height: Math.ceil(h)}, '*');
+    }
+    
+    // 利用 ResizeObserver 监听内部元素变化
+    if (window.ResizeObserver) {
+      new ResizeObserver(send).observe(document.body);
+    }
+    window.addEventListener('load', send);
+    setTimeout(send, 100);
+    setTimeout(send, 300);
+    setTimeout(send, 800);
+  })();
+<\/script>`;
+
+  // 插图的原始宽高仍决定最大尺寸；窄屏时按 viewBox 比例缩小。
+  // 限定为 body 的直接子元素，避免改变复杂 HTML 文档内部的布局。
+  const baseStyles = `
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden !important; }
+  body > svg, body > img { display: block; max-width: 100%; height: auto; }
+  ::-webkit-scrollbar { display: none !important; width: 0 !important; }
+</style>
+`;
+
+  const isFullDoc = /<!DOCTYPE\s+html|<html[\s>]/i.test(raw);
+  
+  let doc;
+  if (isFullDoc) {
+    doc = /<\/head>/i.test(raw) ? raw.replace(/<\/head>/i, baseStyles + '</head>') : baseStyles + raw;
+    doc = /<\/body>/i.test(doc) ? doc.replace(/<\/body>/i, autoHeight + '</body>') : doc + autoHeight;
+  } else {
+    doc = `<!DOCTYPE html><html><head><meta charset="utf-8">${baseStyles}</head><body>${raw}${autoHeight}</body></html>`;
+  }
+
+  const srcdoc = doc.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const frameClass = framed ? ' html-frame--framed' : '';
+  return `<div class="html-frame${frameClass}"><iframe data-fid="${fid}" srcdoc="${srcdoc}"></iframe></div>`;
+}
+
+window.addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || d.type !== 'iframe-height') return;
+  const iframe = preview.querySelector(`iframe[data-fid="${d.fid}"]`);
+  if (!iframe) return;
+  
+  // 限制在合理范围内，并加 2px 缓冲，防止出现亚像素级滚动条
+  const targetH = Math.max(50, Math.min(d.height + 2, 4000));
+  const currentH = parseFloat(iframe.style.height) || 0;
+  
+  if (Math.abs(currentH - targetH) > 2) {
+    iframe.style.height = targetH + 'px';
+  }
+});
+
+/* ================= 渲染 ================= */
+function renderPreview() {
+  const raw = (editor.value || '').replace(/\r\n?/g, '\n');
+
+  // ① 整篇就是 HTML 文档 → 直接 iframe
+  if (/^\s*(<!DOCTYPE\s+html|<html[\s>])/i.test(raw)) {
+    preview.innerHTML = makeIframeHtml(raw);
+    return;
+  }
+
+  // ② 提取 ```mermaid 围栏（原样保留源码，交给 mermaid.js 画图）
+  const mermaidSources = [];
+  let text = raw.replace(
+    /^[ \t]*```mermaid[^\n]*\n([\s\S]*?)^[ \t]*```[ \t]*$/gm,
+    (_, body) => {
+      mermaidSources.push(body);
+      return `\n<div data-mermaid-block="${mermaidSources.length - 1}"></div>\n`;
+    }
+  );
+  _mermaidSources = mermaidSources;
+
+  // ③ 提取 ```render 围栏（要渲染，脚本能跑）
+  // 可选标记 framed：给容器加灰框，适合纯插画
+  const renders = [];
+  text = text.replace(
+    /^[ \t]*```render([^\n]*)\n([\s\S]*?)^[ \t]*```[ \t]*$/gm,
+    (_, opts, body) => {
+      renders.push({ body, framed: /\bframed\b/i.test(opts) });
+      return `\n<div data-render-block="${renders.length - 1}"></div>\n`;
+    }
+  );
+
+  // ③ 剩下的走原流程：数学公式、show、warn、代码高亮
+  let html;
+  try {
+    html = renderMarkdown(text);
+  } catch (err) {
+    console.error(err);
+    html = `<pre>${escapeHtml(text)}</pre>`;
+  }
+
+  // ④ 把占位 div 换成 iframe
+  if (renders.length) {
+    html = html.replace(
+      /<div data-render-block="(\d+)"><\/div>/g,
+      (_, i) => {
+        const item = renders[+i];
+        return makeIframeHtml(item.body, item.framed);
+      }
+    );
+  }
+
+  preview.innerHTML = html;
+  highlightCode();
+  improveUrlWrapping(preview);
+
+  // ⑥ 异步渲染 mermaid 图，完成后替换占位 div
+  renderMermaidBlocks();
+}
+
+/* ================= 动态打印样式 ================= */
+function applyPrintStyle() {
+  const fs = +$('fontSize').value;
+  const mg = +$('margin').value;
+  const lh = +$('lineHeight').value;
+  const ff = $('fontFamily').value;
+
+  preview.style.fontSize   = (fs * 1.05) + 'px';
+  preview.style.lineHeight = lh;
+  preview.style.fontFamily = ff;
+
+  let styleEl = document.getElementById('print-style');
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = 'print-style';
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = `
+    @media print {
+      @page { margin: ${mg}mm; }
+      #preview {
+        font-size: ${fs}pt;
+        line-height: ${lh};
+        font-family: ${ff};
+      }
+    }
+  `;
+}
+
+editor.addEventListener('input', renderPreview);
+['fontSize','margin','lineHeight','fontFamily']
+  .forEach(id => $(id).addEventListener('input', applyPrintStyle));
+
+/* ================= 导出 / 清空 ================= */
+$('exportBtn').addEventListener('click', async () => {
+  if (!editor.value.trim()) { alert('内容为空'); return; }
+  // 等待 mermaid 画完，避免 PDF 里缺图
+  await renderMermaidBlocks();
+  window.print();
+});
+$('clearBtn').addEventListener('click', () => {
+  if (confirm('确定清空？')) { editor.value = ''; renderPreview(); }
+});
+
+/* ================= 初始化 ================= */
+editor.value = DEFAULT_MD;
+renderPreview();
+applyPrintStyle();
+</script>
+</body>
+</html>

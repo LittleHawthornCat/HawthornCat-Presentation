@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZEZ-MD转换器 v1.8</title>
+<title>ZEZ-MD转换器 v1.10</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
 <link rel="stylesheet"
       href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
@@ -51,28 +51,30 @@
   }
   label.import-btn:hover{background:#e0e7ff}
 
-  /* ===== 拖拽导入提示 ===== */
-  body.drag-over::after{
-    content:"松开导入 Markdown / 文本";
-    position:fixed;inset:0;
-    display:flex;align-items:center;justify-content:center;
-    background:rgba(37,99,235,.10);
+  /* ===== 拖拽导入提示（只覆盖左侧编辑区） ===== */
+  .editor-pane{
+    position:relative;width:50%;min-width:0;display:flex;
+  }
+  .editor-drag-mask{
+    position:absolute;inset:0;
+    display:none;align-items:center;justify-content:center;
     border:3px dashed var(--accent);
+    background:rgba(255,255,255,.55);
+    backdrop-filter:blur(4px);
+    -webkit-backdrop-filter:blur(4px);
     color:var(--accent);
-    font-size:20px;font-weight:600;
+    font-size:18px;font-weight:600;
     letter-spacing:.05em;
-    z-index:9999;
     pointer-events:none;
+    z-index:5;
   }
-  body.drag-over #editor{
-    outline:3px dashed var(--accent);
-    outline-offset:-6px;
-  }
+  body.drag-over .editor-drag-mask{display:flex}
+  body.drag-over #editor{filter:blur(2px)}
 
 
   main{flex:1;display:flex;min-height:0}
   #editor{
-    width:50%;border:none;border-right:1px solid var(--border);
+    width:100%;min-width:0;border:none;border-right:1px solid var(--border);
     padding:18px 20px;resize:none;outline:none;
     font-family:"JetBrains Mono",Consolas,monospace;
     font-size:13px;line-height:1.75;
@@ -415,7 +417,7 @@
 
   @media print {
     @page { margin: 20mm; }
-    header, #editor { display: none !important; }
+    header, .editor-pane { display: none !important; }
     html, body { height: auto; background: #fff; }
     main { display: block; }
     #preview {
@@ -436,7 +438,7 @@
 <body>
 
 <header>
-  <span class="title">MD → PDF v1.8</span>
+  <span class="title">MD → PDF v1.10</span>
 
   <label>字号
     <input type="number" id="fontSize" value="14" min="8" max="30" step="1"> pt
@@ -472,15 +474,18 @@
   </label>
 
   <span class="spacer"></span>
-  <label class="import-btn">导入 MD/TXT
+  <label class="import-btn">导入
     <input type="file" id="importFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
   </label>
-  <button class="ghost" id="clearBtn">清空</button>
+  <button class="ghost" id="saveBtn">保存</button>
   <button id="exportBtn">导出 PDF</button>
 </header>
 
 <main>
-  <textarea id="editor" spellcheck="false"></textarea>
+  <div class="editor-pane">
+    <textarea id="editor" spellcheck="false"></textarea>
+    <div class="editor-drag-mask">松开导入 Markdown / 文本</div>
+  </div>
   <div id="preview"></div>
 </main>
 
@@ -1135,16 +1140,108 @@ editor.addEventListener('input', renderPreview);
 ['fontSize','margin','lineHeight','fontFamily']
   .forEach(id => $(id).addEventListener('input', applyPrintStyle));
 
-/* ================= 导出 / 清空 ================= */
+/* ================= 文件名 ================= */
+let currentFileName = '';
+
+function sanitizeFileName(name) {
+  return String(name || '')
+    .replace(/[\\/:*?"<>|]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+function getDocTitle() {
+  if (currentFileName) return currentFileName;
+
+  const center = editor.value.match(/^[ \t]*===(.+?)===[ \t]*$/m);
+  if (center) {
+    const title = sanitizeFileName(center[1]);
+    if (title) return title;
+  }
+
+  const h1 = editor.value.match(/^[ \t]*#[ \t]+(.+?)[ \t]*$/m);
+  if (h1) {
+    const title = sanitizeFileName(
+      h1[1].replace(/[*_`~]/g, '').replace(/\[(.*?)\]\(.*?\)/g, '$1')
+    );
+    if (title) return title;
+  }
+
+  return '未命名文档';
+}
+
+/* ================= 保存 / 导出 ================= */
+async function saveDocument() {
+  const base = getDocTitle();
+  const text = editor.value;
+
+  // 支持时用系统保存对话框，可选择 .md / .txt；默认 .md
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: base + '.md',
+        types: [
+          { description: 'Markdown', accept: { 'text/markdown': ['.md'] } },
+          { description: '纯文本', accept: { 'text/plain': ['.txt'] } }
+        ]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      // file:// 等环境不支持时回退到下载
+    }
+  }
+
+  const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = base + '.md';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+$('saveBtn').addEventListener('click', saveDocument);
+
 $('exportBtn').addEventListener('click', async () => {
   if (!editor.value.trim()) { alert('内容为空'); return; }
   // 等待 mermaid 画完，避免 PDF 里缺图
   await renderMermaidBlocks();
+
+  const oldTitle = document.title;
+  document.title = getDocTitle();
+
+  const restore = () => {
+    document.title = oldTitle;
+    window.removeEventListener('afterprint', restore);
+  };
+  window.addEventListener('afterprint', restore);
   window.print();
 });
-$('clearBtn').addEventListener('click', () => {
-  if (confirm('确定清空？')) { editor.value = ''; renderPreview(); }
-});
+
+/* ================= 本地缓存 ================= */
+const CACHE_KEY = 'mdpdf-doc';
+const CACHE_NAME_KEY = 'mdpdf-filename';
+let cacheTimer = null;
+
+function saveState() {
+  try {
+    localStorage.setItem(CACHE_KEY, editor.value);
+    localStorage.setItem(CACHE_NAME_KEY, currentFileName);
+  } catch (e) { /* 容量或隐私模式限制时忽略 */ }
+}
+
+function scheduleSave() {
+  clearTimeout(cacheTimer);
+  cacheTimer = setTimeout(saveState, 400);
+}
+
+editor.addEventListener('input', scheduleSave);
+window.addEventListener('beforeunload', saveState);
 
 /* ================= 主题 ================= */
 const THEMES = ['tech', 'academic', 'warm', 'forest', 'violet', 'mono'];
@@ -1168,11 +1265,13 @@ async function importTextFile(file) {
     alert('只支持 Markdown 或纯文本文件');
     return;
   }
+  currentFileName = sanitizeFileName(name.replace(/\.[^.]+$/, ''));
   try {
     let text = await file.text();
     text = text.replace(/^\uFEFF/, '');
     editor.value = text;
     renderPreview();
+    saveState();
     preview.scrollTop = 0;
   } catch (err) {
     alert('读取文件失败：' + (err.message || err));
@@ -1222,7 +1321,20 @@ document.addEventListener('drop', async (e) => {
 });
 
 /* ================= 初始化 ================= */
-editor.value = DEFAULT_MD;
+let cachedDoc = null;
+let cachedName = null;
+try {
+  cachedDoc = localStorage.getItem(CACHE_KEY);
+  cachedName = localStorage.getItem(CACHE_NAME_KEY);
+} catch (e) { /* 忽略 */ }
+
+if (cachedDoc !== null) {
+  editor.value = cachedDoc;
+  if (cachedName) currentFileName = cachedName;
+} else {
+  editor.value = DEFAULT_MD;
+}
+
 renderPreview();
 applyPrintStyle();
 

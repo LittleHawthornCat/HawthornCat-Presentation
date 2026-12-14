@@ -50,6 +50,12 @@
           "description": "布尔表达式求值，生成变量取值与真值表。",
           "url": "web/tool/布尔逻辑运算器.html",
           "tag": "TOOL"
+        },
+        {
+          "title": "族谱编辑器",
+          "description": "可视化编辑家族树，支持添加子嗣、拖拽平移、保存/恢复与导出 PNG。",
+          "url": "web/tool/族谱编辑器.html",
+          "tag": "TOOL"
         }
       ]
     }

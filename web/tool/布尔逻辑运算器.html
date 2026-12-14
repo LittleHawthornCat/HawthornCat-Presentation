@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>布尔逻辑运算器</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#0c0f1a;
+    --card:#151a2e;
+    --card2:#1e2440;
+    --text:#e7eaf6;
+    --muted:#8891b8;
+    --accent:#6c8cff;
+    --accent2:#3fdcb8;
+    --border:#272e4d;
+    --danger:#ff7a90;
+  }
+  body{
+    margin:0;
+    padding:36px 16px 72px;
+    background:
+      radial-gradient(900px 500px at 15% -5%, rgba(108,140,255,.18), transparent 60%),
+      radial-gradient(700px 400px at 90% 0%, rgba(63,220,184,.12), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .app{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+  header h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+  header p{margin:0;color:var(--muted);font-size:14px}
+
+  .card{
+    background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0)) ,var(--card);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:18px;
+    box-shadow:0 14px 34px -22px rgba(0,0,0,.95);
+  }
+
+  .label{
+    display:block;font-size:12px;text-transform:uppercase;letter-spacing:.08em;
+    color:var(--muted);margin-bottom:9px;font-weight:700;
+  }
+
+  .expr{
+    width:100%;padding:14px 16px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+    font-size:17px;
+    background:#0b0f1c;
+    border:1px solid var(--border);
+    border-radius:12px;
+    color:var(--text);
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .expr:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,140,255,.18)}
+  .expr::placeholder{color:#4d557a}
+
+  .error{
+    display:none;margin-top:10px;padding:9px 12px;border-radius:10px;
+    background:rgba(255,122,144,.1);border:1px solid rgba(255,122,144,.35);
+    color:var(--danger);font-size:13px;font-family:ui-monospace,Menlo,monospace;
+  }
+  .error.show{display:block}
+
+  .examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .ex{
+    background:transparent;border:1px dashed var(--border);color:var(--muted);
+    padding:5px 11px;border-radius:999px;font-size:12px;cursor:pointer;
+    font-family:ui-monospace,Menlo,monospace;transition:.15s;
+  }
+  .ex:hover{color:var(--text);border-color:var(--accent);border-style:solid}
+
+  .card-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;gap:10px}
+  .card-head h2{font-size:15px;margin:0;letter-spacing:.01em}
+  .hint{font-size:12px;color:var(--muted)}
+
+  .vars{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .var-chip{
+    display:inline-flex;align-items:center;gap:9px;
+    padding:7px 11px 7px 15px;border-radius:999px;
+    border:1px solid var(--border);background:var(--card2);color:var(--text);
+    font:inherit;cursor:pointer;transition:.16s;
+  }
+  .var-chip:hover{border-color:#3d4778;transform:translateY(-1px)}
+  .var-chip .vname{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:15px}
+  .var-chip .vval{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:22px;height:22px;border-radius:50%;
+    background:#39406a;color:#aab2dd;
+    font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:800;
+  }
+  .var-chip.on{border-color:rgba(63,220,184,.6);background:rgba(63,220,184,.1)}
+  .var-chip.on .vval{background:var(--accent2);color:#04241d}
+
+  .result-row{
+    margin-top:16px;display:flex;align-items:center;gap:16px;
+    padding-top:16px;border-top:1px solid var(--border);
+  }
+  .result-label{font-size:13px;color:var(--muted)}
+  .result{
+    font-family:ui-monospace,Menlo,monospace;font-size:34px;font-weight:800;
+    line-height:1;letter-spacing:-.02em;color:var(--muted);
+    transition:color .15s;
+  }
+  .result.on{color:var(--accent2);text-shadow:0 0 22px rgba(63,220,184,.45)}
+  .result.off{color:#6f78a3}
+
+  .tablewrap{max-height:430px;overflow:auto;border-radius:12px;border:1px solid var(--border)}
+  table{width:100%;border-collapse:collapse;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+  thead th{
+    position:sticky;top:0;z-index:1;
+    background:#1a2038;color:var(--muted);
+    font-size:12px;letter-spacing:.07em;text-transform:uppercase;
+    padding:10px;text-align:center;border-bottom:1px solid var(--border);
+  }
+  tbody td{padding:7px 10px;text-align:center;border-bottom:1px solid rgba(39,46,77,.55);color:#a8b1d8}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:rgba(108,140,255,.07)}
+  tbody tr.active{background:rgba(108,140,255,.16)}
+  tbody tr.active td{color:var(--text)}
+  td.bit1{color:var(--text)}
+  td.res{font-weight:800;border-left:1px solid var(--border)}
+  td.res.on{color:var(--accent2)}
+  td.res.off{color:#5c6488}
+
+  .minterms{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+  .minterm-line{
+    font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#b8c2ee;
+    word-break:break-all;
+  }
+  .minterm-line .tag{
+    display:inline-block;min-width:52px;color:var(--muted);font-family:inherit;
+    font-size:11.5px;letter-spacing:.05em;
+  }
+  .muted{color:var(--muted);font-size:13.5px}
+
+  /* ---------- 使用说明 ---------- */
+  .doc-list{display:flex;flex-direction:column}
+  .doc-row{
+    display:flex;gap:16px;align-items:baseline;
+    padding:9px 0;border-bottom:1px solid rgba(39,46,77,.55);
+  }
+  .doc-row:last-child{border-bottom:none}
+  .doc-ops{flex:0 0 178px;display:flex;flex-wrap:wrap;gap:6px}
+  .doc-ops code{
+    background:var(--card2);border:1px solid var(--border);border-radius:6px;
+    padding:2px 6px;font-family:ui-monospace,Menlo,monospace;color:#b8c2ee;font-size:12px;
+  }
+  .doc-desc{color:var(--muted);font-size:13px;line-height:1.7}
+
+  .tips{
+    margin:16px 0 0;padding:0;list-style:none;
+    display:flex;flex-direction:column;gap:9px;
+  }
+  .tips li{
+    position:relative;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.7;
+  }
+  .tips li::before{
+    content:"";position:absolute;left:2px;top:8px;
+    width:6px;height:6px;border-radius:50%;
+    background:var(--accent);box-shadow:0 0 8px rgba(108,140,255,.6);
+  }
+  .tips li strong{color:#c3cbf1;font-weight:600}
+
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#2c3355;border-radius:8px;border:2px solid var(--card)}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <h1>布尔逻辑运算器</h1>
+    <p>输入布尔表达式，实时求值并自动生成真值表</p>
+  </header>
+
+  <!-- 1. 表达式 + 示例 -->
+  <section class="card">
+    <label class="label" for="expr">表达式</label>
+    <input id="expr" class="expr" spellcheck="false" autocomplete="off"
+           placeholder="例如：(A AND B) OR (NOT A AND C)">
+    <div id="error" class="error"></div>
+    <div class="examples" id="examples"></div>
+  </section>
+
+  <!-- 2. 变量取值 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>变量取值</h2>
+      <span class="hint">点击按钮切换 0 / 1</span>
+    </div>
+    <div id="vars" class="vars"></div>
+    <div class="result-row">
+      <span class="result-label">当前结果</span>
+      <div id="result" class="result">—</div>
+    </div>
+  </section>
+
+  <!-- 3. 真值表 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>真值表</h2>
+      <span id="tableinfo" class="hint"></span>
+    </div>
+    <div id="tablewrap" class="tablewrap"></div>
+    <div id="minterms" class="minterms"></div>
+  </section>
+
+  <!-- 4. 使用说明 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>使用说明</h2>
+      <span class="hint">运算符与写法</span>
+    </div>
+
+    <div class="doc-list">
+      <div class="doc-row">
+        <div class="doc-ops"><code>NOT</code><code>!</code><code>~</code><code>¬</code></div>
+        <div class="doc-desc">逻辑非。例如 <code style="color:#b8c2ee">NOT A</code>、<code style="color:#b8c2ee">!A</code></div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>AND</code><code>&amp;&amp;</code><code>&amp;</code><code>*</code><code>∧</code></div>
+        <div class="doc-desc">逻辑与。例如 <code style="color:#b8c2ee">A AND B</code>、<code style="color:#b8c2ee">A &amp;&amp; B</code></div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>OR</code><code>||</code><code>+</code><code>∨</code></div>
+        <div class="doc-desc">逻辑或。例如 <code style="color:#b8c2ee">A OR B</code>、<code style="color:#b8c2ee">A + B</code></div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>XOR</code><code>^</code><code>⊕</code></div>
+        <div class="doc-desc">异或：两值不同时为 1</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>XNOR</code><code>==</code><code>⊙</code></div>
+        <div class="doc-desc">同或：两值相同时为 1</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>→</code><code>⇒</code><code>-&gt;</code><code>=&gt;</code></div>
+        <div class="doc-desc">蕴含（单箭头）：仅当左真右假时为 0，左边为假时结果恒为 1。例如 <code style="color:#b8c2ee">A -&gt; B</code>、<code style="color:#b8c2ee">A → B</code></div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>↔</code><code>⇔</code><code>&lt;-&gt;</code><code>&lt;=&gt;</code></div>
+        <div class="doc-desc">等价（双箭头）：两值相同时为 1，与 XNOR / == 同义。例如 <code style="color:#b8c2ee">A &lt;-&gt; B</code></div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>NAND(a,b)</code><code>NOR(a,b)</code></div>
+        <div class="doc-desc">与非 / 或非，可传入两个以上参数，如 <code style="color:#b8c2ee">NAND(A,B,C)</code></div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>1</code><code>0</code><code>TRUE</code><code>FALSE</code></div>
+        <div class="doc-desc">布尔常量</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>( )</code><code>,</code></div>
+        <div class="doc-desc">括号用于改变优先级；逗号用于分隔函数参数</div>
+      </div>
+    </div>
+
+    <ul class="tips">
+      <li><strong>优先级：</strong>非 <code style="color:#b8c2ee">!</code> &gt; 与 <code style="color:#b8c2ee">&amp;&amp;</code> &gt; 或 <code style="color:#b8c2ee">||</code> &gt; 异或 / 同或 <code style="color:#b8c2ee">^ ==</code> &gt; 蕴含 <code style="color:#b8c2ee">→</code> &gt; 等价 <code style="color:#b8c2ee">↔</code>，不确定时请加括号。</li>
+      <li><strong>结合性：</strong>蕴含 <code style="color:#b8c2ee">→</code> 为右结合（<code style="color:#b8c2ee">A → B → C</code> 即 <code style="color:#b8c2ee">A → (B → C)</code>），其余二元运算符为左结合。</li>
+      <li><strong>变量命名：</strong>以字母或下划线开头，可包含数字，大小写敏感；关键字（AND、OR 等）不区分大小写。</li>
+      <li><strong>交互：</strong>输入表达式后自动生成真值表，点击「变量取值」中的按钮可切换 0 / 1，对应行会在表中高亮。</li>
+      <li><strong>规模：</strong>真值表最多展示 10 个变量（1024 行）；超出时仅计算当前取值结果，不再列出全表。</li>
+      <li><strong>最小项 / 最大项：</strong>以 Σm(…) 与 ΠM(…) 形式列出，序号对应真值表中自上而下的行号。</li>
+    </ul>
+  </section>
+
+</div>
+
+<script>
+/* ========================= 1. 词法分析 ========================= */
+function tokenize(src) {
+  const tokens = [];
+  const n = src.length;
+  let i = 0;
+
+  const isIdentStart = c => /[A-Za-z_]/.test(c);
+  const isIdentPart  = c => /[A-Za-z0-9_]/.test(c);
+
+  while (i < n) {
+    const c = src[i];
+
+    if (/\s/.test(c)) { i++; continue; }
+
+    // 标识符 / 关键字
+    if (isIdentStart(c)) {
+      let j = i;
+      while (j < n && isIdentPart(src[j])) j++;
+      const word = src.slice(i, j);
+      i = j;
+      const up = word.toUpperCase();
+
+      if (up === 'NOT')  { tokens.push({ t:'op', v:'!'  }); continue; }
+      if (up === 'AND')  { tokens.push({ t:'op', v:'&&' }); continue; }
+      if (up === 'OR')   { tokens.push({ t:'op', v:'||' }); continue; }
+      if (up === 'XOR')  { tokens.push({ t:'op', v:'^'  }); continue; }
+      if (up === 'XNOR') { tokens.push({ t:'op', v:'==' }); continue; }
+      if (up === 'NAND' || up === 'NOR') { tokens.push({ t:'func', v:up }); continue; }
+      if (up === 'TRUE')  { tokens.push({ t:'num', v:'1' }); continue; }
+      if (up === 'FALSE') { tokens.push({ t:'num', v:'0' }); continue; }
+
+      tokens.push({ t:'ident', v: word });
+      continue;
+    }
+
+    // 数字
+    if (/[0-9]/.test(c)) {
+      let j = i;
+      while (j < n && /[0-9]/.test(src[j])) j++;
+      tokens.push({ t:'num', v: src.slice(i, j) });
+      i = j;
+      continue;
+    }
+
+    // 三字符运算符（必须先于双字符检测，否则 <-> / <=> 会被截断）
+    const three = src.slice(i, i + 3);
+    if (three === '<->' || three === '<=>') {
+      tokens.push({ t:'op', v:'<->' });
+      i += 3;
+      continue;
+    }
+
+    // 双字符运算符
+    const two = src.slice(i, i + 2);
+    if (two === '&&' || two === '||' || two === '==') {
+      tokens.push({ t:'op', v: two });
+      i += 2;
+      continue;
+    }
+    if (two === '->' || two === '=>') {
+      tokens.push({ t:'op', v:'->' });
+      i += 2;
+      continue;
+    }
+
+    // 单字符运算符
+    if (c === ',' ) { tokens.push({ t:'op', v:',' }); i++; continue; }
+    if (c === '(' ) { tokens.push({ t:'op', v:'(' }); i++; continue; }
+    if (c === ')' ) { tokens.push({ t:'op', v:')' }); i++; continue; }
+    if (c === '!' ) { tokens.push({ t:'op', v:'!' }); i++; continue; }
+    if (c === '~' ) { tokens.push({ t:'op', v:'!' }); i++; continue; }
+    if (c === '&' ) { tokens.push({ t:'op', v:'&&' }); i++; continue; }
+    if (c === '|' ) { tokens.push({ t:'op', v:'||' }); i++; continue; }
+    if (c === '+' ) { tokens.push({ t:'op', v:'||' }); i++; continue; }
+    if (c === '*' ) { tokens.push({ t:'op', v:'&&' }); i++; continue; }
+    if (c === '^' ) { tokens.push({ t:'op', v:'^' }); i++; continue; }
+
+    // 数学符号
+    if (c === '¬') { tokens.push({ t:'op', v:'!' });  i++; continue; }
+    if (c === '∧') { tokens.push({ t:'op', v:'&&' }); i++; continue; }
+    if (c === '∨') { tokens.push({ t:'op', v:'||' }); i++; continue; }
+    if (c === '⊕') { tokens.push({ t:'op', v:'^' });  i++; continue; }
+    if (c === '⊙') { tokens.push({ t:'op', v:'==' }); i++; continue; }
+    if (c === '·' || c === '⋅' || c === '×') { tokens.push({ t:'op', v:'&&' }); i++; continue; }
+    if (c === '→' || c === '⇒') { tokens.push({ t:'op', v:'->' });  i++; continue; }
+    if (c === '↔' || c === '⇔') { tokens.push({ t:'op', v:'<->' }); i++; continue; }
+
+    throw new Error('无法识别的字符： "' + c + '"');
+  }
+
+  return tokens;
+}
+
+/* ========================= 2. 语法分析 ========================= */
+/* 优先级： !  >  &&  >  ||  >  ^ / ==  >  ->  >  <->             */
+function parse(tokens) {
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const isOp = v => peek() && peek().t === 'op' && peek().v === v;
+  const eat  = v => { if (isOp(v)) { pos++; return true; } return false; };
+
+  function parseExpr() { return parseIff(); }
+
+  // 双箭头 ↔ / ⇔ ：优先级最低，左结合
+  function parseIff() {
+    let left = parseImplies();
+    while (isOp('<->')) {
+      pos++;
+      left = { type:'xnor', a:left, b: parseImplies() };
+    }
+    return left;
+  }
+
+  // 单箭头 → / ⇒ ：右结合，A→B→C 解释为 A→(B→C)
+  function parseImplies() {
+    const left = parseXor();
+    if (isOp('->')) {
+      pos++;
+      return { type:'implies', a:left, b: parseImplies() };
+    }
+    return left;
+  }
+
+  function parseXor() {
+    let left = parseOr();
+    while (isOp('^') || isOp('==')) {
+      const op = tokens[pos++].v;
+      const right = parseOr();
+      left = { type: op === '^' ? 'xor' : 'xnor', a: left, b: right };
+    }
+    return left;
+  }
+
+  function parseOr() {
+    let left = parseAnd();
+    while (isOp('||')) { pos++; left = { type:'or', a:left, b: parseAnd() }; }
+    return left;
+  }
+
+  function parseAnd() {
+    let left = parseUnary();
+    while (isOp('&&')) { pos++; left = { type:'and', a:left, b: parseUnary() }; }
+    return left;
+  }
+
+  function parseUnary() {
+    if (isOp('!')) { pos++; return { type:'not', a: parseUnary() }; }
+    return parsePrimary();
+  }
+
+  function parsePrimary() {
+    const t = peek();
+    if (!t) throw new Error('表达式不完整');
+
+    if (t.t === 'op' && t.v === '(') {
+      pos++;
+      const e = parseExpr();
+      if (!eat(')')) throw new Error('缺少右括号 ")"');
+      return e;
+    }
+
+    if (t.t === 'num') { pos++; return { type:'const', value: t.v !== '0' }; }
+
+    if (t.t === 'func') {
+      pos++;
+      if (!eat('(')) throw new Error('函数 ' + t.v + ' 后面需要括号，例如 ' + t.v + '(A, B)');
+      const args = [];
+      if (!eat(')')) {
+        args.push(parseExpr());
+        while (eat(',')) args.push(parseExpr());
+        if (!eat(')')) throw new Error('缺少右括号 ")"');
+      }
+      return buildFunc(t.v, args);
+    }
+
+    if (t.t === 'ident') { pos++; return { type:'var', name: t.v }; }
+
+    throw new Error('意外的符号： "' + t.v + '"');
+  }
+
+  const ast = parseExpr();
+  if (pos < tokens.length) {
+    throw new Error('表达式末尾有多余内容： "' + tokens[pos].v + '"');
+  }
+  return ast;
+}
+
+function buildFunc(name, args) {
+  if (args.length < 2) throw new Error(name + ' 至少需要两个参数');
+  if (name === 'NAND') {
+    return { type:'not', a: args.reduce((a, b) => ({ type:'and', a, b })) };
+  }
+  if (name === 'NOR') {
+    return { type:'not', a: args.reduce((a, b) => ({ type:'or', a, b })) };
+  }
+  throw new Error('未知函数：' + name);
+}
+
+/* ========================= 3. 求值 & 变量收集 ========================= */
+function evalNode(node, env) {
+  switch (node.type) {
+    case 'const':   return node.value;
+    case 'var':     return !!env[node.name];
+    case 'not':     return !evalNode(node.a, env);
+    case 'and':     return Boolean(evalNode(node.a, env) && evalNode(node.b, env));
+    case 'or':      return Boolean(evalNode(node.a, env) || evalNode(node.b, env));
+    case 'xor':     return evalNode(node.a, env) !== evalNode(node.b, env);
+    case 'xnor':    return evalNode(node.a, env) === evalNode(node.b, env);
+    case 'implies': return !evalNode(node.a, env) || evalNode(node.b, env);
+  }
+  return false;
+}
+
+function collectVars(node, set) {
+  set = set || new Set();
+  if (!node) return set;
+  if (node.type === 'var') set.add(node.name);
+  if (node.a) collectVars(node.a, set);
+  if (node.b) collectVars(node.b, set);
+  return set;
+}
+
+/* ========================= 4. 界面逻辑 ========================= */
+const exprInput = document.getElementById('expr');
+const errorEl   = document.getElementById('error');
+const varsEl    = document.getElementById('vars');
+const resultEl  = document.getElementById('result');
+const tableWrap = document.getElementById('tablewrap');
+const tableInfo = document.getElementById('tableinfo');
+const minEl     = document.getElementById('minterms');
+
+const MAX_VARS_FOR_TABLE = 10;   // 最多 1024 行
+
+const state = {
+  ast: null,
+  vars: [],
+  values: {}
+};
+
+const cmpName = (a, b) => a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' });
+
+/* ---------- 主更新流程 ---------- */
+function update() {
+  const src = exprInput.value.trim();
+
+  if (!src) {
+    state.ast = null; state.vars = []; state.values = {};
+    hideError();
+    render();
+    return;
+  }
+
+  try {
+    const ast  = parse(tokenize(src));
+    const vars = [...collectVars(ast)].sort(cmpName);
+
+    const nextValues = {};
+    for (const v of vars) nextValues[v] = state.values[v] ?? false;
+
+    state.ast    = ast;
+    state.vars   = vars;
+    state.values = nextValues;
+
+    hideError();
+    render();
+  } catch (err) {
+    state.ast = null; state.vars = []; state.values = {};
+    showError(err.message);
+    render();
+  }
+}
+
+function showError(msg) {
+  errorEl.textContent = '⚠  ' + msg;
+  errorEl.classList.add('show');
+}
+function hideError() {
+  errorEl.textContent = '';
+  errorEl.classList.remove('show');
+}
+
+/* ---------- 渲染 ---------- */
+function render() {
+  renderVars();
+  renderResult();
+  renderTable();
+}
+
+function renderVars() {
+  varsEl.innerHTML = '';
+
+  if (!state.ast) return;
+
+  if (state.vars.length === 0) {
+    const s = document.createElement('span');
+    s.className = 'muted';
+    s.textContent = '表达式中没有变量（常量表达式）';
+    varsEl.appendChild(s);
+    return;
+  }
+
+  for (const v of state.vars) {
+    const on = !!state.values[v];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'var-chip' + (on ? ' on' : '');
+    btn.innerHTML = '<span class="vname"></span><span class="vval">' + (on ? '1' : '0') + '</span>';
+    btn.querySelector('.vname').textContent = v;
+    btn.addEventListener('click', () => {
+      state.values[v] = !state.values[v];
+      render();
+    });
+    varsEl.appendChild(btn);
+  }
+}
+
+function renderResult() {
+  if (!state.ast) {
+    resultEl.textContent = '—';
+    resultEl.className = 'result';
+    return;
+  }
+  const val = evalNode(state.ast, state.values);
+  resultEl.textContent = val ? '1' : '0';
+  resultEl.className = 'result ' + (val ? 'on' : 'off');
+}
+
+function renderTable() {
+  tableWrap.innerHTML = '';
+  minEl.innerHTML = '';
+  tableInfo.textContent = '';
+
+  if (!state.ast) return;
+
+  const n = state.vars.length;
+
+  if (n > MAX_VARS_FOR_TABLE) {
+    const d = document.createElement('div');
+    d.className = 'muted';
+    d.style.padding = '18px';
+    d.textContent = '变量过多（' + n + ' 个），完整真值表共有 ' + Math.pow(2, n) + ' 行，已省略。';
+    tableWrap.appendChild(d);
+    return;
+  }
+
+  const rows = Math.pow(2, n);
+  const table = document.createElement('table');
+
+  // 表头
+  const thead = document.createElement('thead');
+  const htr = document.createElement('tr');
+  for (const v of state.vars) {
+    const th = document.createElement('th');
+    th.textContent = v;
+    htr.appendChild(th);
+  }
+  const thRes = document.createElement('th');
+  thRes.textContent = '结果';
+  htr.appendChild(thRes);
+  thead.appendChild(htr);
+  table.appendChild(thead);
+
+  // 当前变量取值对应的行号
+  let curIdx = 0;
+  state.vars.forEach((v, i) => {
+    if (state.values[v]) curIdx |= 1 << (n - 1 - i);
+  });
+
+  // 表体
+  const tbody = document.createElement('tbody');
+  const minterms = [];
+  const maxterms = [];
+
+  for (let r = 0; r < rows; r++) {
+    const env = {};
+    const tr = document.createElement('tr');
+
+    for (let i = 0; i < n; i++) {
+      const bit = (r >> (n - 1 - i)) & 1;
+      env[state.vars[i]] = !!bit;
+      const td = document.createElement('td');
+      td.textContent = bit;
+      if (bit) td.classList.add('bit1');
+      tr.appendChild(td);
+    }
+
+    const val = evalNode(state.ast, env);
+    if (val) minterms.push(r); else maxterms.push(r);
+
+    const tdRes = document.createElement('td');
+    tdRes.textContent = val ? 1 : 0;
+    tdRes.className = 'res ' + (val ? 'on' : 'off');
+    tr.appendChild(tdRes);
+
+    if (r === curIdx) tr.classList.add('active');
+
+    tbody.appendChild(tr);
+  }
+
+  table.appendChild(tbody);
+  tableWrap.appendChild(table);
+
+  tableInfo.textContent = n + ' 个变量 · ' + rows + ' 行';
+
+  // 最小项 / 最大项
+  if (n > 0) {
+    const sumLine  = minterms.length
+      ? 'Σm(' + minterms.join(', ') + ')'
+      : 'Σm( )  — 恒为 0';
+    const prodLine = maxterms.length
+      ? 'ΠM(' + maxterms.join(', ') + ')'
+      : 'ΠM( )  — 恒为 1';
+
+    const l1 = document.createElement('div');
+    l1.className = 'minterm-line';
+    l1.innerHTML = '<span class="tag">最小项</span>' + sumLine;
+
+    const l2 = document.createElement('div');
+    l2.className = 'minterm-line';
+    l2.innerHTML = '<span class="tag">最大项</span>' + prodLine;
+
+    minEl.appendChild(l1);
+    minEl.appendChild(l2);
+  }
+}
+
+/* ---------- 示例 ---------- */
+const EXAMPLES = [
+  '(A AND B) OR (NOT A AND C)',
+  'A XOR B',
+  'A == B',
+  'A -> B',
+  'A <-> B',
+  'NAND(A, B)',
+  'NOR(A, B)',
+  '!(A && B) || C',
+  'A + B * !C'
+];
+
+(function buildExamples() {
+  const box = document.getElementById('examples');
+  for (const ex of EXAMPLES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ex';
+    b.textContent = ex;
+    b.addEventListener('click', () => {
+      exprInput.value = ex;
+      state.values = {};       // 重置变量取值
+      update();
+      exprInput.focus();
+    });
+    box.appendChild(b);
+  }
+})();
+
+/* ---------- 事件绑定 & 初始化 ---------- */
+exprInput.addEventListener('input', update);
+
+exprInput.value = '(A AND B) OR (NOT A AND C)';
+update();
+exprInput.focus();
+</script>
+</body>
+</html>

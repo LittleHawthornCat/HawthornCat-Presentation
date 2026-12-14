@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>N 段式推理器</title>
+<style>
+  *{box-sizing:border-box}
+  :root{
+    --bg:#0c0f1a;
+    --card:#151a2e;
+    --card2:#1e2440;
+    --text:#e7eaf6;
+    --muted:#8891b8;
+    --accent:#6c8cff;
+    --accent2:#3fdcb8;
+    --border:#272e4d;
+    --danger:#ff7a90;
+    --warn:#ffc46b;
+  }
+  body{
+    margin:0;
+    padding:36px 16px 72px;
+    background:
+      radial-gradient(900px 500px at 15% -5%, rgba(108,140,255,.18), transparent 60%),
+      radial-gradient(700px 400px at 90% 0%, rgba(63,220,184,.12), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .app{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+  header h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+  header p{margin:0;color:var(--muted);font-size:14px}
+
+  .card{
+    background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0)) ,var(--card);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:18px;
+    box-shadow:0 14px 34px -22px rgba(0,0,0,.95);
+  }
+
+  .card-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+  .card-head h2{font-size:15px;margin:0;letter-spacing:.01em}
+  .hint{font-size:12px;color:var(--muted)}
+
+  /* ---------- 表达式输入 ---------- */
+  .expr{
+    width:100%;padding:11px 14px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Courier New",monospace;
+    font-size:15px;
+    background:#0b0f1c;
+    border:1px solid var(--border);
+    border-radius:11px;
+    color:var(--text);
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .expr:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,140,255,.18)}
+  .expr::placeholder{color:#4d557a}
+
+  /* ---------- 前提列表 ---------- */
+  .premise-row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .premise-row:last-child{margin-bottom:0}
+  .premise-no{
+    flex:0 0 28px;height:28px;border-radius:9px;
+    display:flex;align-items:center;justify-content:center;
+    background:var(--card2);border:1px solid var(--border);
+    color:var(--muted);font-family:ui-monospace,Menlo,monospace;
+    font-size:12px;font-weight:700;
+  }
+  .premise-row .expr{flex:1;min-width:0}
+  .premise-del{
+    flex:0 0 30px;height:30px;border-radius:9px;
+    border:1px solid var(--border);background:transparent;
+    color:var(--muted);cursor:pointer;font-size:16px;line-height:1;
+    transition:.15s;font-family:inherit;
+  }
+  .premise-del:hover{color:var(--danger);border-color:rgba(255,122,144,.5);background:rgba(255,122,144,.07)}
+
+  .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .btn{
+    padding:8px 15px;border-radius:10px;
+    border:1px solid var(--border);background:var(--card2);
+    color:var(--text);font-size:13px;cursor:pointer;
+    font-family:inherit;transition:.16s;
+  }
+  .btn:hover{border-color:#3d4778;transform:translateY(-1px)}
+  .btn.primary{border-color:rgba(108,140,255,.5);background:rgba(108,140,255,.12);color:#c3cdff}
+  .btn.primary:hover{background:rgba(108,140,255,.2)}
+
+  .error{
+    display:none;margin-top:12px;padding:9px 12px;border-radius:10px;
+    background:rgba(255,122,144,.1);border:1px solid rgba(255,122,144,.35);
+    color:var(--danger);font-size:13px;font-family:ui-monospace,Menlo,monospace;
+    line-height:1.7;
+  }
+  .error.show{display:block}
+  .error b{color:#ffb0bf;font-weight:700}
+
+  .examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .ex{
+    background:transparent;border:1px dashed var(--border);color:var(--muted);
+    padding:5px 12px;border-radius:999px;font-size:12px;cursor:pointer;
+    font-family:inherit;transition:.15s;
+  }
+  .ex:hover{color:var(--text);border-color:var(--accent);border-style:solid}
+
+  /* ---------- 结论 ---------- */
+  .status-pill{
+    display:inline-flex;align-items:center;gap:7px;
+    padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600;
+    border:1px solid var(--border);background:var(--card2);color:var(--muted);
+  }
+  .status-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+  .status-pill.ok{color:#9df5dc;border-color:rgba(63,220,184,.45);background:rgba(63,220,184,.1)}
+  .status-pill.ok .dot{background:var(--accent2);box-shadow:0 0 9px rgba(63,220,184,.9)}
+  .status-pill.bad{color:#ffb0bf;border-color:rgba(255,122,144,.45);background:rgba(255,122,144,.1)}
+  .status-pill.bad .dot{background:var(--danger);box-shadow:0 0 9px rgba(255,122,144,.9)}
+  .status-pill.warn{color:#ffdca8;border-color:rgba(255,196,107,.45);background:rgba(255,196,107,.1)}
+  .status-pill.warn .dot{background:var(--warn);box-shadow:0 0 9px rgba(255,196,107,.9)}
+
+  .conclusions{display:flex;flex-direction:column;gap:10px}
+
+  .conclusion{
+    display:flex;align-items:center;gap:14px;
+    padding:12px 15px;border-radius:12px;
+    background:var(--card2);border:1px solid var(--border);
+    border-left:3px solid var(--accent);
+  }
+  .conclusion .c-idx{
+    flex:0 0 auto;font-family:ui-monospace,Menlo,monospace;
+    font-size:11px;color:var(--muted);letter-spacing:.05em;
+  }
+  .conclusion .c-body{flex:1;min-width:0}
+  .conclusion .c-main{
+    font-family:ui-monospace,Menlo,monospace;
+    font-size:18px;font-weight:700;color:#cdd6ff;
+    letter-spacing:.01em;word-break:break-all;line-height:1.45;
+  }
+  .conclusion .c-sub{
+    margin-top:4px;font-size:12px;color:var(--muted);
+    font-family:ui-monospace,Menlo,monospace;word-break:break-all;
+  }
+  .conclusion.contra{border-left-color:var(--danger)}
+  .conclusion.contra .c-main{color:var(--danger)}
+
+  .empty{
+    padding:16px;border-radius:12px;
+    background:var(--card2);border:1px dashed var(--border);
+    color:var(--muted);font-size:13.5px;line-height:1.7;
+  }
+
+  /* ---------- 表格 ---------- */
+  .tablewrap{max-height:400px;overflow:auto;border-radius:12px;border:1px solid var(--border)}
+  table{width:100%;border-collapse:collapse;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+  thead th{
+    position:sticky;top:0;z-index:1;
+    background:#1a2038;color:var(--muted);
+    font-size:12px;letter-spacing:.07em;
+    padding:10px;text-align:center;border-bottom:1px solid var(--border);
+  }
+  tbody td{padding:7px 10px;text-align:center;border-bottom:1px solid rgba(39,46,77,.55);color:#a8b1d8}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:rgba(108,140,255,.07)}
+  td.bit1{color:var(--text);font-weight:700}
+  td.rowno{color:#5c6488;font-size:12px}
+
+  .muted{color:var(--muted);font-size:13.5px}
+
+  /* ---------- 使用说明 ---------- */
+  .doc-list{display:flex;flex-direction:column}
+  .doc-row{
+    display:flex;gap:16px;align-items:baseline;
+    padding:9px 0;border-bottom:1px solid rgba(39,46,77,.55);
+  }
+  .doc-row:last-child{border-bottom:none}
+  .doc-ops{flex:0 0 178px;display:flex;flex-wrap:wrap;gap:6px}
+  .doc-ops code{
+    background:var(--card2);border:1px solid var(--border);border-radius:6px;
+    padding:2px 6px;font-family:ui-monospace,Menlo,monospace;color:#b8c2ee;font-size:12px;
+  }
+  .doc-desc{color:var(--muted);font-size:13px;line-height:1.7}
+
+  .tips{
+    margin:16px 0 0;padding:0;list-style:none;
+    display:flex;flex-direction:column;gap:9px;
+  }
+  .tips li{
+    position:relative;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.75;
+  }
+  .tips li::before{
+    content:"";position:absolute;left:2px;top:9px;
+    width:6px;height:6px;border-radius:50%;
+    background:var(--accent);box-shadow:0 0 8px rgba(108,140,255,.6);
+  }
+  .tips li strong{color:#c3cbf1;font-weight:600}
+  .tips li code{background:var(--card2);border:1px solid var(--border);border-radius:5px;padding:1px 5px;font-family:ui-monospace,Menlo,monospace;color:#b8c2ee;font-size:12px}
+
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#2c3355;border-radius:8px;border:2px solid var(--card)}
+  ::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <h1>N 段式推理器</h1>
+    <p>默认三段式，可添加任意数量的前提，结论由程序自动推导</p>
+  </header>
+
+  <!-- 1. 前提 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>前提</h2>
+      <span class="hint">每行一个命题，用 → 表示蕴含</span>
+    </div>
+    <div id="premiseList"></div>
+    <div id="error" class="error"></div>
+    <div class="actions">
+      <button id="addPremise" class="btn primary" type="button">+ 添加前提</button>
+      <button id="resetAll" class="btn" type="button">重置</button>
+    </div>
+    <div class="examples" id="examples"></div>
+  </section>
+
+  <!-- 2. 推理结论 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>推理结论</h2>
+      <span id="status" class="status-pill"><span class="dot"></span><span id="statusText">待输入</span></span>
+    </div>
+    <div id="conclusions" class="conclusions"></div>
+  </section>
+
+  <!-- 3. 满足前提的赋值 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>满足前提的赋值</h2>
+      <span id="modelInfo" class="hint"></span>
+    </div>
+    <div id="models" class="tablewrap"></div>
+  </section>
+
+  <!-- 4. 使用说明 -->
+  <section class="card">
+    <div class="card-head">
+      <h2>使用说明</h2>
+      <span class="hint">运算符与推理机制</span>
+    </div>
+
+    <div class="doc-list">
+      <div class="doc-row">
+        <div class="doc-ops"><code>→</code><code>-&gt;</code><code>IMPLIES</code><code>⇒</code></div>
+        <div class="doc-desc">蕴含：<code style="color:#b8c2ee">A → B</code> 即「若 A 则 B」，等价于 <code style="color:#b8c2ee">¬A ∨ B</code></div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>NOT</code><code>!</code><code>~</code><code>¬</code></div>
+        <div class="doc-desc">逻辑非</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>AND</code><code>&amp;&amp;</code><code>&amp;</code><code>*</code><code>∧</code></div>
+        <div class="doc-desc">逻辑与</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>OR</code><code>||</code><code>+</code><code>∨</code></div>
+        <div class="doc-desc">逻辑或</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>XOR</code><code>^</code><code>⊕</code></div>
+        <div class="doc-desc">异或：两值不同时为真</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>XNOR</code><code>==</code><code>↔</code></div>
+        <div class="doc-desc">同或：两值相同时为真</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>NAND(a,b)</code><code>NOR(a,b)</code></div>
+        <div class="doc-desc">与非 / 或非，支持两个以上参数</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>1</code><code>0</code><code>TRUE</code><code>FALSE</code></div>
+        <div class="doc-desc">布尔常量</div>
+      </div>
+      <div class="doc-row">
+        <div class="doc-ops"><code>( )</code><code>,</code></div>
+        <div class="doc-desc">括号改变优先级；逗号分隔函数参数</div>
+      </div>
+    </div>
+
+    <ul class="tips">
+      <li><strong>推理机制：</strong>所有前提先化为合取范式（CNF），再用<strong>归结原理</strong>两两消解，直到推不出新子句。每条新子句都是一个有效结论。</li>
+      <li><strong>结论解读：</strong>形如 <code>¬A ∨ C</code> 的子句等价于 <code>A → C</code>；单文字子句如 <code>B</code> 表示 B 被直接推出。子句越短，约束越强。</li>
+      <li><strong>一致性：</strong>若归结推出空子句 ⊥，说明前提自相矛盾，此时任何命题都可被推出（爆炸原理）。</li>
+      <li><strong>优先级：</strong>非 <code>!</code> &gt; 与 <code>&amp;&amp;</code> &gt; 或 <code>||</code> &gt; 异或/同或 <code>^ ==</code> &gt; 蕴含 <code>→</code>（右结合）。</li>
+      <li><strong>变量命名：</strong>以字母或下划线开头，可含数字，大小写敏感；关键字不区分大小写。</li>
+      <li><strong>规模：</strong>归结设有子句上限以防爆炸；赋值表在变量数 ≤ 8 且模型数 ≤ 64 时展示。</li>
+    </ul>
+  </section>
+
+</div>
+
+<script>
+/* ============================================================
+   1. 词法分析
+   ============================================================ */
+function tokenize(src) {
+  const tokens = [];
+  const n = src.length;
+  let i = 0;
+
+  const isIdentStart = c => /[A-Za-z_]/.test(c);
+  const isIdentPart  = c => /[A-Za-z0-9_]/.test(c);
+
+  while (i < n) {
+    const c = src[i];
+
+    if (/\s/.test(c)) { i++; continue; }
+
+    /* ---- 标识符 / 关键字 ---- */
+    if (isIdentStart(c)) {
+      let j = i;
+      while (j < n && isIdentPart(src[j])) j++;
+      const word = src.slice(i, j);
+      i = j;
+      const up = word.toUpperCase();
+
+      if (up === 'NOT')     { tokens.push({ t:'op', v:'!'  }); continue; }
+      if (up === 'AND')     { tokens.push({ t:'op', v:'&&' }); continue; }
+      if (up === 'OR')      { tokens.push({ t:'op', v:'||' }); continue; }
+      if (up === 'XOR')     { tokens.push({ t:'op', v:'^'  }); continue; }
+      if (up === 'XNOR')    { tokens.push({ t:'op', v:'==' }); continue; }
+      if (up === 'IMPLIES') { tokens.push({ t:'op', v:'->' }); continue; }
+      if (up === 'NAND' || up === 'NOR') { tokens.push({ t:'func', v:up }); continue; }
+      if (up === 'TRUE')    { tokens.push({ t:'num', v:'1' }); continue; }
+      if (up === 'FALSE')   { tokens.push({ t:'num', v:'0' }); continue; }
+
+      tokens.push({ t:'ident', v: word });
+      continue;
+    }
+
+    /* ---- 数字 ---- */
+    if (/[0-9]/.test(c)) {
+      let j = i;
+      while (j < n && /[0-9]/.test(src[j])) j++;
+      tokens.push({ t:'num', v: src.slice(i, j) });
+      i = j;
+      continue;
+    }
+
+    /* ---- 双字符运算符 ---- */
+    const two = src.slice(i, i + 2);
+    if (two === '&&' || two === '||' || two === '==' || two === '->') {
+      tokens.push({ t:'op', v: two });
+      i += 2;
+      continue;
+    }
+
+    /* ---- 单字符 ---- */
+    if (c === ',' ) { tokens.push({ t:'op', v:','  }); i++; continue; }
+    if (c === '(' ) { tokens.push({ t:'op', v:'('  }); i++; continue; }
+    if (c === ')' ) { tokens.push({ t:'op', v:')'  }); i++; continue; }
+    if (c === '!' ) { tokens.push({ t:'op', v:'!'  }); i++; continue; }
+    if (c === '~' ) { tokens.push({ t:'op', v:'!'  }); i++; continue; }
+    if (c === '&' ) { tokens.push({ t:'op', v:'&&' }); i++; continue; }
+    if (c === '|' ) { tokens.push({ t:'op', v:'||' }); i++; continue; }
+    if (c === '+' ) { tokens.push({ t:'op', v:'||' }); i++; continue; }
+    if (c === '*' ) { tokens.push({ t:'op', v:'&&' }); i++; continue; }
+    if (c === '^' ) { tokens.push({ t:'op', v:'^'  }); i++; continue; }
+
+    /* ---- 数学符号 ---- */
+    if (c === '¬') { tokens.push({ t:'op', v:'!'  }); i++; continue; }
+    if (c === '∧') { tokens.push({ t:'op', v:'&&' }); i++; continue; }
+    if (c === '∨') { tokens.push({ t:'op', v:'||' }); i++; continue; }
+    if (c === '⊕') { tokens.push({ t:'op', v:'^'  }); i++; continue; }
+    if (c === '⊙') { tokens.push({ t:'op', v:'==' }); i++; continue; }
+    if (c === '→') { tokens.push({ t:'op', v:'->' }); i++; continue; }
+    if (c === '⇒') { tokens.push({ t:'op', v:'->' }); i++; continue; }
+    if (c === '↔') { tokens.push({ t:'op', v:'==' }); i++; continue; }
+    if (c === '·' || c === '⋅' || c === '×') { tokens.push({ t:'op', v:'&&' }); i++; continue; }
+
+    throw new Error('无法识别的字符： "' + c + '"');
+  }
+
+  return tokens;
+}
+
+/* ============================================================
+   2. 语法分析
+   优先级：! > && > || > ^ / == > ->
+   ============================================================ */
+function parse(tokens) {
+  let pos = 0;
+  const peek = () => tokens[pos];
+  const isOp = v => peek() && peek().t === 'op' && peek().v === v;
+  const eat  = v => { if (isOp(v)) { pos++; return true; } return false; };
+
+  function parseExpr() { return parseImplies(); }
+
+  /* 蕴含：右结合 */
+  function parseImplies() {
+    const left = parseXor();
+    if (isOp('->')) {
+      pos++;
+      const right = parseImplies();
+      return { type:'implies', a:left, b:right };
+    }
+    return left;
+  }
+
+  function parseXor() {
+    let left = parseOr();
+    while (isOp('^') || isOp('==')) {
+      const op = tokens[pos++].v;
+      const right = parseOr();
+      left = { type: op === '^' ? 'xor' : 'xnor', a:left, b:right };
+    }
+    return left;
+  }
+
+  function parseOr() {
+    let left = parseAnd();
+    while (isOp('||')) { pos++; left = { type:'or', a:left, b: parseAnd() }; }
+    return left;
+  }
+
+  function parseAnd() {
+    let left = parseUnary();
+    while (isOp('&&')) { pos++; left = { type:'and', a:left, b: parseUnary() }; }
+    return left;
+  }
+
+  function parseUnary() {
+    if (isOp('!')) { pos++; return { type:'not', a: parseUnary() }; }
+    return parsePrimary();
+  }
+
+  function parsePrimary() {
+    const t = peek();
+    if (!t) throw new Error('表达式不完整');
+
+    if (t.t === 'op' && t.v === '(') {
+      pos++;
+      const e = parseExpr();
+      if (!eat(')')) throw new Error('缺少右括号 ")"');
+      return e;
+    }
+
+    if (t.t === 'num') { pos++; return { type:'const', value: t.v !== '0' }; }
+
+    if (t.t === 'func') {
+      pos++;
+      if (!eat('(')) throw new Error('函数 ' + t.v + ' 后面需要括号，例如 ' + t.v + '(A, B)');
+      const args = [];
+      if (!eat(')')) {
+        args.push(parseExpr());
+        while (eat(',')) args.push(parseExpr());
+        if (!eat(')')) throw new Error('缺少右括号 ")"');
+      }
+      return buildFunc(t.v, args);
+    }
+
+    if (t.t === 'ident') { pos++; return { type:'var', name: t.v }; }
+
+    throw new Error('意外的符号： "' + t.v + '"');
+  }
+
+  const ast = parseExpr();
+  if (pos < tokens.length) {
+    throw new Error('表达式末尾有多余内容： "' + tokens[pos].v + '"');
+  }
+  return ast;
+}
+
+function buildFunc(name, args) {
+  if (args.length < 2) throw new Error(name + ' 至少需要两个参数');
+  if (name === 'NAND') {
+    return { type:'not', a: args.reduce((a, b) => ({ type:'and', a, b })) };
+  }
+  if (name === 'NOR') {
+    return { type:'not', a: args.reduce((a, b) => ({ type:'or', a, b })) };
+  }
+  throw new Error('未知函数：' + name);
+}
+
+/* ============================================================
+   3. 求值 / 变量收集
+   ============================================================ */
+function evalNode(node, env) {
+  switch (node.type) {
+    case 'const':   return node.value;
+    case 'var':     return !!env[node.name];
+    case 'not':     return !evalNode(node.a, env);
+    case 'and':     return Boolean(evalNode(node.a, env) && evalNode(node.b, env));
+    case 'or':      return Boolean(evalNode(node.a, env) || evalNode(node.b, env));
+    case 'xor':     return evalNode(node.a, env) !== evalNode(node.b, env);
+    case 'xnor':    return evalNode(node.a, env) === evalNode(node.b, env);
+    case 'implies': return !evalNode(node.a, env) || evalNode(node.b, env);
+  }
+  return false;
+}
+
+function collectVars(node, set) {
+  set = set || new Set();
+  if (!node) return set;
+  if (node.type === 'var') set.add(node.name);
+  if (node.a) collectVars(node.a, set);
+  if (node.b) collectVars(node.b, set);
+  return set;
+}
+
+/* ============================================================
+   4. 否定范式（NNF）
+   ============================================================ */
+function nnf(node, neg) {
+  switch (node.type) {
+    case 'const':
+      return { type:'const', value: neg ? !node.value : node.value };
+
+    case 'var':
+      return neg ? { type:'not', a: node } : node;
+
+    case 'not':
+      return nnf(node.a, !neg);
+
+    case 'and':
+      return neg
+        ? { type:'or',  a: nnf(node.a, true),  b: nnf(node.b, true)  }
+        : { type:'and', a: nnf(node.a, false), b: nnf(node.b, false) };
+
+    case 'or':
+      return neg
+        ? { type:'and', a: nnf(node.a, true),  b: nnf(node.b, true)  }
+        : { type:'or',  a: nnf(node.a, false), b: nnf(node.b, false) };
+
+    /* a → b   ≡   ¬a ∨ b */
+    case 'implies':
+      return neg
+        ? { type:'and', a: nnf(node.a, false), b: nnf(node.b, true)  }
+        : { type:'or',  a: nnf(node.a, true),  b: nnf(node.b, false) };
+
+    /* a ⊕ b   ≡   (a ∨ b) ∧ (¬a ∨ ¬b) */
+    case 'xor': {
+      const A = node.a, B = node.b;
+      const expand = {
+        type:'and',
+        a: { type:'or', a: A, b: B },
+        b: { type:'or', a: { type:'not', a: A }, b: { type:'not', a: B } }
+      };
+      return nnf(expand, neg);
+    }
+
+    /* a ↔ b   ≡   (¬a ∨ b) ∧ (a ∨ ¬b) */
+    case 'xnor': {
+      const A = node.a, B = node.b;
+      const expand = {
+        type:'and',
+        a: { type:'or', a: { type:'not', a: A }, b: B },
+        b: { type:'or', a: A, b: { type:'not', a: B } }
+      };
+      return nnf(expand, neg);
+    }
+  }
+  throw new Error('NNF 转换：未知节点类型 ' + node.type);
+}
+
+/* ============================================================
+   5. 合取范式（CNF）
+   子句 = 文字数组；文字 = { v: 变量名, neg: 是否取反 }
+   ============================================================ */
+function mergeClause(ca, cb) {
+  const map = new Map();
+  for (const lit of ca.concat(cb)) {
+    if (map.has(lit.v)) {
+      if (map.get(lit.v).neg !== lit.neg) return null; // 含互补文字 → 恒真，丢弃
+    } else {
+      map.set(lit.v, lit);
+    }
+  }
+  return [...map.values()];
+}
+
+function nnfToCNF(node) {
+  switch (node.type) {
+    case 'const':
+      return node.value ? [] : [[]];
+
+    case 'var':
+      return [[{ v: node.name, neg: false }]];
+
+    case 'not':
+      return [[{ v: node.a.name, neg: true }]];
+
+    case 'and':
+      return nnfToCNF(node.a).concat(nnfToCNF(node.b));
+
+    case 'or': {
+      const A = nnfToCNF(node.a);
+      const B = nnfToCNF(node.b);
+      const out = [];
+      for (const ca of A) {
+        for (const cb of B) {
+          const merged = mergeClause(ca, cb);
+          if (merged) out.push(merged);
+        }
+      }
+      return out;
+    }
+  }
+  throw new Error('CNF 转换：未知节点类型 ' + node.type);
+}
+
+/* ============================================================
+   6. 归结原理
+   ============================================================ */
+function clauseKey(clause) {
+  return clause.map(l => (l.neg ? '!' : '') + l.v).sort().join('|');
+}
+
+function resolveClauses(c1, c2) {
+  const out = [];
+  for (const lit of c1) {
+    const comp = c2.find(x => x.v === lit.v && x.neg !== lit.neg);
+    if (!comp) continue;
+
+    const rest = [];
+    for (const x of c1) if (x !== lit) rest.push(x);
+    for (const x of c2) if (x !== comp) rest.push(x);
+
+    const map = new Map();
+    let tautology = false;
+    for (const x of rest) {
+      if (map.has(x.v)) {
+        if (map.get(x.v).neg !== x.neg) { tautology = true; break; }
+      } else {
+        map.set(x.v, x);
+      }
+    }
+    if (!tautology) out.push([...map.values()]);
+  }
+  return out;
+}
+
+function saturate(initial, maxClauses) {
+  const clauses = initial.map(c => c.slice());
+  const keys = new Set(clauses.map(clauseKey));
+  const derived = [];
+  let truncated = false;
+
+  let i = 0;
+  while (i < clauses.length) {
+    if (clauses.length >= maxClauses) { truncated = true; break; }
+    for (let j = 0; j < clauses.length; j++) {
+      if (i === j) continue;
+      const results = resolveClauses(clauses[i], clauses[j]);
+      for (const r of results) {
+        const k = clauseKey(r);
+        if (!keys.has(k)) {
+          keys.add(k);
+          clauses.push(r);
+          derived.push(r);
+          if (clauses.length >= maxClauses) { truncated = true; break; }
+        }
+      }
+      if (truncated) break;
+    }
+    i++;
+  }
+  return { clauses, derived, truncated };
+}
+
+/* ============================================================
+   7. 界面状态
+   ============================================================ */
+const MAX_CLAUSES   = 200;   // 归结子句上限
+const MAX_TABLE_VARS = 8;    // 赋值表最多变量数
+const MAX_MODELS     = 64;   // 赋值表最多展示行数
+
+const DEFAULT_PREMISES = ['A → B', 'B → C'];
+
+const state = {
+  premises: DEFAULT_PREMISES.slice(),
+  asts: [],
+  vars: [],
+  derived: [],
+  inconsistent: false,
+  truncated: false,
+  parseErrors: []
+};
+
+const cmpName = (a, b) => a.localeCompare(b, 'en', { numeric:true, sensitivity:'base' });
+
+/* ---------- DOM ---------- */
+const premiseListEl = document.getElementById('premiseList');
+const errorEl       = document.getElementById('error');
+const addBtn        = document.getElementById('addPremise');
+const resetBtn      = document.getElementById('resetAll');
+const examplesEl    = document.getElementById('examples');
+const statusEl      = document.getElementById('status');
+const statusTextEl  = document.getElementById('statusText');
+const conclusionsEl = document.getElementById('conclusions');
+const modelInfoEl   = document.getElementById('modelInfo');
+const modelsEl      = document.getElementById('models');
+
+/* ============================================================
+   8. 计算
+   ============================================================ */
+function compute() {
+  state.asts = [];
+  state.parseErrors = [];
+  state.derived = [];
+  state.inconsistent = false;
+  state.truncated = false;
+
+  const varSet = new Set();
+
+  /* 8.1 解析每条前提 */
+  state.premises.forEach((src, idx) => {
+    if (!src.trim()) return;
+    try {
+      const ast = parse(tokenize(src));
+      state.asts.push(ast);
+      collectVars(ast).forEach(v => varSet.add(v));
+    } catch (e) {
+      state.parseErrors.push({ idx, msg: e.message });
+    }
+  });
+
+  state.vars = [...varSet].sort(cmpName);
+
+  /* 8.2 转 CNF */
+  const initial = [];
+  const seen = new Set();
+  for (const ast of state.asts) {
+    let clauses;
+    try {
+      clauses = nnfToCNF(nnf(ast, false));
+    } catch (e) {
+      state.parseErrors.push({ idx:-1, msg: e.message });
+      continue;
+    }
+    for (const c of clauses) {
+      const k = clauseKey(c);
+      if (!seen.has(k)) { seen.add(k); initial.push(c); }
+    }
+  }
+
+  /* 8.3 归结饱和 */
+  const { derived, truncated } = saturate(initial, MAX_CLAUSES);
+  state.derived = derived;
+  state.truncated = truncated;
+
+  /* 8.4 一致性：初始或推导出空子句 → 矛盾 */
+  state.inconsistent =
+    initial.some(c => c.length === 0) ||
+    derived.some(c => c.length === 0);
+}
+
+/* ============================================================
+   9. 渲染
+   ============================================================ */
+function renderPremises() {
+  premiseListEl.innerHTML = '';
+
+  state.premises.forEach((src, i) => {
+    const row = document.createElement('div');
+    row.className = 'premise-row';
+
+    const no = document.createElement('span');
+    no.className = 'premise-no';
+    no.textContent = i + 1;
+
+    const input = document.createElement('input');
+    input.className = 'expr';
+    input.type = 'text';
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.value = src;
+    input.placeholder = i === 0 ? '例如：A → B' : '例如：B → C';
+    input.addEventListener('input', () => {
+      state.premises[i] = input.value;
+      refresh();
+    });
+
+    const del = document.createElement('button');
+    del.className = 'premise-del';
+    del.type = 'button';
+    del.textContent = '×';
+    del.title = '删除该前提';
+    del.addEventListener('click', () => {
+      state.premises.splice(i, 1);
+      if (state.premises.length === 0) state.premises.push('');
+      renderPremises();
+      refresh();
+    });
+
+    row.appendChild(no);
+    row.appendChild(input);
+    row.appendChild(del);
+    premiseListEl.appendChild(row);
+  });
+}
+
+function renderError() {
+  if (state.parseErrors.length === 0) {
+    errorEl.classList.remove('show');
+    errorEl.innerHTML = '';
+    return;
+  }
+  errorEl.classList.add('show');
+  errorEl.innerHTML = state.parseErrors.map(e => {
+    const where = e.idx >= 0 ? '前提 ' + (e.idx + 1) : '推理';
+    return '⚠ <b>' + where + '</b>：' + escapeHtml(e.msg);
+  }).join('<br>');
+}
+
+function renderConclusions() {
+  conclusionsEl.innerHTML = '';
+
+  /* --- 状态标签 --- */
+  const uniq = new Map();
+  for (const c of state.derived) {
+    const k = clauseKey(c);
+    if (!uniq.has(k)) uniq.set(k, c);
+  }
+  const list = [...uniq.values()].sort((a, b) => {
+    if (a.length !== b.length) return a.length - b.length;
+    return clauseKey(a).localeCompare(clauseKey(b));
+  });
+
+  statusEl.className = 'status-pill';
+  if (state.parseErrors.length) {
+    statusEl.classList.add('bad');
+    statusTextEl.textContent = '语法错误';
+  } else if (state.inconsistent) {
+    statusEl.classList.add('bad');
+    statusTextEl.textContent = '前提矛盾';
+  } else if (list.length) {
+    statusEl.classList.add('ok');
+    statusTextEl.textContent = '推出 ' + list.length + ' 条结论';
+  } else if (state.asts.length === 0) {
+    statusTextEl.textContent = '待输入';
+  } else {
+    statusEl.classList.add('warn');
+    statusTextEl.textContent = '无可推导的新结论';
+  }
+
+  /* --- 矛盾提示 --- */
+  if (state.inconsistent) {
+    const d = document.createElement('div');
+    d.className = 'empty';
+    d.style.borderColor = 'rgba(255,122,144,.5)';
+    d.style.color = '#ffb0bf';
+    d.innerHTML = '⚠ 前提集合推出了空子句 <b>⊥</b>，说明前提<b>自相矛盾</b>。'
+                 + '在经典逻辑中，矛盾前提可以推出任何命题（爆炸原理），因此结论不再具有区分意义。';
+    conclusionsEl.appendChild(d);
+  }
+
+  /* --- 结论列表 --- */
+  if (list.length === 0) {
+    if (!state.inconsistent) {
+      const d = document.createElement('div');
+      d.className = 'empty';
+      d.textContent = state.asts.length === 0
+        ? '请在上方输入至少一条前提。'
+        : '当前前提下没有可推出的新命题。这通常意味着前提已经足够“原子化”，或彼此之间没有可消解的文字。';
+      conclusionsEl.appendChild(d);
+    }
+  } else {
+    list.forEach((clause, i) => {
+      const div = document.createElement('div');
+      div.className = 'conclusion' + (clause.length === 0 ? ' contra' : '');
+
+      const idx = document.createElement('span');
+      idx.className = 'c-idx';
+      idx.textContent = 'C' + (i + 1);
+
+      const body = document.createElement('div');
+      body.className = 'c-body';
+
+      const main = document.createElement('div');
+      main.className = 'c-main';
+
+      const sub = document.createElement('div');
+      sub.className = 'c-sub';
+
+      if (clause.length === 0) {
+        main.textContent = '⊥';
+        sub.textContent = '空子句 —— 前提矛盾';
+      } else {
+        main.textContent = clauseToFormula(clause);
+        const imp = clauseToImplication(clause);
+        if (imp) {
+          sub.textContent = '即  ' + imp.from + ' → ' + imp.to;
+        } else if (clause.length === 1) {
+          sub.textContent = '直接推出的文字';
+        }
+      }
+
+      body.appendChild(main);
+      if (sub.textContent) body.appendChild(sub);
+
+      div.appendChild(idx);
+      div.appendChild(body);
+      conclusionsEl.appendChild(div);
+    });
+  }
+
+  /* --- 截断提示 --- */
+  if (state.truncated) {
+    const d = document.createElement('div');
+    d.className = 'empty';
+    d.textContent = 'ℹ 归结子句数已达上限（' + MAX_CLAUSES + '），部分结论可能未列出。';
+    conclusionsEl.appendChild(d);
+  }
+}
+
+function renderModels() {
+  modelsEl.innerHTML = '';
+  modelInfoEl.textContent = '';
+
+  const n = state.vars.length;
+
+  if (state.asts.length === 0) {
+    modelsEl.innerHTML = '<div class="empty">输入前提后，这里会列出所有使前提同时为真的赋值。</div>';
+    return;
+  }
+
+  if (n === 0) {
+    modelsEl.innerHTML = '<div class="empty">前提中没有变量（常量命题）。</div>';
+    return;
+  }
+
+  if (n > MAX_TABLE_VARS) {
+    modelsEl.innerHTML = '<div class="empty">变量过多（' + n + ' 个），赋值枚举已省略。</div>';
+    return;
+  }
+
+  const total = 1 << n;
+  const models = [];
+
+  for (let r = 0; r < total; r++) {
+    const env = {};
+    for (let i = 0; i < n; i++) env[state.vars[i]] = !!((r >> (n - 1 - i)) & 1);
+    let ok = true;
+    for (const ast of state.asts) {
+      if (!evalNode(ast, env)) { ok = false; break; }
+    }
+    if (ok) models.push(r);
+  }
+
+  modelInfoEl.textContent = models.length + ' / ' + total + ' 种赋值满足全部前提';
+
+  if (models.length === 0) {
+    modelsEl.innerHTML = '<div class="empty" style="border-color:rgba(255,122,144,.45);color:#ffb0bf">不存在满足全部前提的赋值 —— 前提相互矛盾。</div>';
+    return;
+  }
+
+  if (models.length > MAX_MODELS) {
+    modelsEl.innerHTML = '<div class="empty">满足前提的赋值共 ' + models.length + ' 行，超过展示上限（' + MAX_MODELS + '），已省略。</div>';
+    return;
+  }
+
+  const table = document.createElement('table');
+
+  const thead = document.createElement('thead');
+  const htr = document.createElement('tr');
+  const thNo = document.createElement('th');
+  thNo.textContent = '#';
+  htr.appendChild(thNo);
+  for (const v of state.vars) {
+    const th = document.createElement('th');
+    th.textContent = v;
+    htr.appendChild(th);
+  }
+  thead.appendChild(htr);
+  table.appendChild(thead);
+
+  const tbody = document.createElement('tbody');
+  models.forEach((r, idx) => {
+    const tr = document.createElement('tr');
+
+    const tdNo = document.createElement('td');
+    tdNo.className = 'rowno';
+    tdNo.textContent = idx + 1;
+    tr.appendChild(tdNo);
+
+    for (let i = 0; i < n; i++) {
+      const bit = (r >> (n - 1 - i)) & 1;
+      const td = document.createElement('td');
+      td.textContent = bit;
+      if (bit) td.classList.add('bit1');
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  modelsEl.appendChild(table);
+}
+
+/* ---------- 辅助 ---------- */
+function clauseToFormula(clause) {
+  if (clause.length === 0) return '⊥';
+  return clause
+    .slice()
+    .sort((a, b) => a.v.localeCompare(b.v) || (a.neg ? 1 : -1))
+    .map(l => (l.neg ? '¬' : '') + l.v)
+    .join(' ∨ ');
+}
+
+function clauseToImplication(clause) {
+  if (clause.length !== 2) return null;
+  const negs = clause.filter(l => l.neg);
+  const poss = clause.filter(l => !l.neg);
+  if (negs.length === 1 && poss.length === 1) {
+    return { from: negs[0].v, to: poss[0].v };
+  }
+  return null;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+/* ---------- 刷新 ---------- */
+function refresh() {
+  compute();
+  renderError();
+  renderConclusions();
+  renderModels();
+}
+
+/* ============================================================
+   10. 示例
+   ============================================================ */
+const EXAMPLES = [
+  { label:'三段论',      premises:['A → B', 'B → C'] },
+  { label:'假言推理',    premises:['A → B', 'A'] },
+  { label:'拒取式',      premises:['A → B', '¬B'] },
+  { label:'选言三段论',  premises:['A ∨ B', '¬A'] },
+  { label:'四段链',      premises:['A → B', 'B → C', 'C → D'] },
+  { label:'五段链',      premises:['A → B', 'B → C', 'C → D', 'D → E'] },
+  { label:'二难推理',    premises:['A → C', 'B → C', 'A ∨ B'] },
+  { label:'矛盾前提',    premises:['A', '¬A'] },
+  { label:'德摩根',      premises:['¬(A ∧ B)', 'A'] }
+];
+
+(function buildExamples() {
+  EXAMPLES.forEach(ex => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ex';
+    b.textContent = ex.label;
+    b.title = ex.premises.join('  ;  ');
+    b.addEventListener('click', () => {
+      state.premises = ex.premises.slice();
+      renderPremises();
+      refresh();
+    });
+    examplesEl.appendChild(b);
+  });
+})();
+
+/* ============================================================
+   11. 事件绑定 & 初始化
+   ============================================================ */
+addBtn.addEventListener('click', () => {
+  state.premises.push('');
+  renderPremises();
+  refresh();
+  const inputs = premiseListEl.querySelectorAll('.expr');
+  if (inputs.length) inputs[inputs.length - 1].focus();
+});
+
+resetBtn.addEventListener('click', () => {
+  state.premises = DEFAULT_PREMISES.slice();
+  renderPremises();
+  refresh();
+});
+
+renderPremises();
+refresh();
+</script>
+</body>
+</html>

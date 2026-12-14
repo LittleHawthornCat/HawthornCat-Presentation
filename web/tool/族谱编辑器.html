@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>族谱</title>
+<style>
+  /* ===== 强制适配主题：声明只使用亮/暗色方案，禁止浏览器/插件反色 ===== */
+  :root { color-scheme: only light; }
+
+  /* ============ 主题变量：素雅（默认） ============ */
+  :root{
+    --ink:#2f3542; --line:#9aa4b2; --accent:#c0392b; --accent-soft:#e8b4ae;
+    --paper:#fbfaf7; --grid-line:#e9e6dd;
+    --node-fill:#ffffff; --node-selected-fill:#fff8f7;
+    --ghost-fill:#fbfbfb; --ghost-label:#9aa4b2;
+    --btn-accent-fg:#ffffff;
+    --panel-bg:#ffffff; --panel-shadow:0 6px 28px rgba(0,0,0,.13);
+    --muted:#8b95a5; --muted-2:#a0a9b8; --muted-3:#c0c7d2;
+    --chip-bg:#f4f2ee; --chip-fg:#4a5568;
+    --edit-bg:#f4f2ee; --edit-hover-bg:#ffe8e5;
+    --tool-bg:#ffffff; --tool-border:#e4e1d8; --tool-hover:#f7f5f0;
+    --modal-bg:#ffffff; --modal-mask:rgba(30,34,42,.35);
+    --input-border:#e4e1d8; --pick-fg:#6b7280; --pick-active-bg:#fff6f5;
+    --cancel-bg:#f2f0eb; --cancel-hover:#e8e5de; --cancel-fg:#5a6472;
+    --hint-bg:rgba(255,255,255,.9); --hint-fg:#a0a9b8;
+  }
+
+  /* ============ 主题：清新风（白底青绿点缀） ============ */
+  html[data-theme="fresh"]{
+    color-scheme: only light;
+    --ink:#26443c; --line:#8ec9ba; --accent:#0fa383; --accent-soft:#a9e6d6;
+    --paper:#ffffff; --grid-line:#eaf6f2;
+    --node-fill:#ffffff; --node-selected-fill:#e9fbf5;
+    --ghost-fill:#fbfefd; --ghost-label:#a8ccc3;
+    --btn-accent-fg:#ffffff;
+    --panel-bg:#ffffff; --panel-shadow:0 6px 28px rgba(15,120,100,.13);
+    --muted:#7ba79c; --muted-2:#a2c6bd; --muted-3:#c3ddd6;
+    --chip-bg:#e6f6f1; --chip-fg:#1f5b4b;
+    --edit-bg:#eef8f5; --edit-hover-bg:#d7f4eb;
+    --tool-bg:#ffffff; --tool-border:#cde8e0; --tool-hover:#f0faf7;
+    --modal-bg:#ffffff; --modal-mask:rgba(20,60,50,.3);
+    --input-border:#cde8e0; --pick-fg:#5c8579; --pick-active-bg:#eefaf6;
+    --cancel-bg:#eef7f4; --cancel-hover:#e0f0ea; --cancel-fg:#3d6b60;
+    --hint-bg:rgba(255,255,255,.9); --hint-fg:#8fb3aa;
+  }
+
+  /* ============ 主题：科幻风 ============ */
+  html[data-theme="scifi"]{
+    color-scheme: only dark;
+    --ink:#cdeeff; --line:#2f7f97; --accent:#00e5ff; --accent-soft:#116e83;
+    --paper:#050a14; --grid-line:#0f2033;
+    --node-fill:#0a1729; --node-selected-fill:#0d2437;
+    --ghost-fill:#0a1220; --ghost-label:#3f6478;
+    --btn-accent-fg:#00141a;
+    --panel-bg:#08131f; --panel-shadow:0 6px 30px rgba(0,229,255,.12);
+    --muted:#5d8fa3; --muted-2:#456b7d; --muted-3:#33505e;
+    --chip-bg:#102a3c; --chip-fg:#8fd8e8;
+    --edit-bg:#102a3c; --edit-hover-bg:#123a4d;
+    --tool-bg:#08131f; --tool-border:#1b3b52; --tool-hover:#102a3c;
+    --modal-bg:#08131f; --modal-mask:rgba(2,8,16,.68);
+    --input-border:#1b3b52; --pick-fg:#7fb3c4; --pick-active-bg:#0d2437;
+    --cancel-bg:#102a3c; --cancel-hover:#16394f; --cancel-fg:#9dc4d2;
+    --hint-bg:rgba(8,19,31,.85); --hint-fg:#5d8fa3;
+  }
+  html[data-theme="scifi"] .node .shape{filter:drop-shadow(0 0 7px rgba(0,229,255,.4))}
+  html[data-theme="scifi"] .marriage{filter:drop-shadow(0 0 5px rgba(0,229,255,.35))}
+  html[data-theme="scifi"] .same-person-link{filter:drop-shadow(0 0 5px rgba(0,180,220,.4))}
+
+  /* ============ 主题：VSCode 风 ============ */
+  html[data-theme="vscode"]{
+    color-scheme: only dark;
+    --ink:#d4d4d4; --line:#6a6a6a; --accent:#0e9dd9; --accent-soft:#3a6f96;
+    --paper:#1e1e1e; --grid-line:#2b2b2b;
+    --node-fill:#252526; --node-selected-fill:#10394f;
+    --ghost-fill:#232323; --ghost-label:#6a6a6a;
+    --btn-accent-fg:#ffffff;
+    --panel-bg:#252526; --panel-shadow:0 6px 28px rgba(0,0,0,.5);
+    --muted:#858585; --muted-2:#6f6f6f; --muted-3:#5a5a5a;
+    --chip-bg:#2d2d2d; --chip-fg:#cccccc;
+    --edit-bg:#333333; --edit-hover-bg:#3f3f3f;
+    --tool-bg:#2d2d30; --tool-border:#3c3c3c; --tool-hover:#37373d;
+    --modal-bg:#252526; --modal-mask:rgba(0,0,0,.6);
+    --input-border:#3c3c3c; --pick-fg:#a9a9a9; --pick-active-bg:#10394f;
+    --cancel-bg:#3a3d41; --cancel-hover:#45494e; --cancel-fg:#cccccc;
+    --hint-bg:rgba(37,37,38,.9); --hint-fg:#858585;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{
+    height:100%;overflow:hidden;
+    background:var(--paper) !important;
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    user-select:none;
+    transition:background .3s,color .3s;
+  }
+
+  #svg{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none;background:var(--paper)}
+  #svg.grabbing{cursor:grabbing}
+
+  #grid{fill:url(#gridPat)}
+  #gridPat path{stroke:var(--grid-line);transition:stroke .3s}
+
+  .node{cursor:pointer}
+  .node .shape{
+    fill:var(--node-fill);stroke:var(--ink);stroke-width:2;
+    transition:stroke .15s, fill .15s, stroke-width .15s;
+  }
+  .node:hover .shape{stroke:var(--accent)}
+  .node.selected .shape{stroke:var(--accent);stroke-width:3;fill:var(--node-selected-fill)}
+  .node.ghost .shape{stroke:var(--line);stroke-dasharray:4 4;fill:var(--ghost-fill)}
+  .node.ghost .node-label{fill:var(--ghost-label)}
+  .node-label{
+    font-size:24px;font-weight:600;fill:var(--ink);
+    text-anchor:middle;dominant-baseline:central;pointer-events:none;
+    transition:fill .3s;
+  }
+
+  .marriage{stroke:var(--ink);stroke-width:2;fill:none;transition:stroke .3s}
+  .descent{stroke:var(--line);stroke-width:1.6;fill:none;transition:stroke .3s}
+  .same-person-link{
+    stroke:var(--accent-soft);stroke-width:1.6;fill:none;
+    stroke-dasharray:6 4;opacity:.85;transition:stroke .3s;
+  }
+
+  #overlay{position:fixed;inset:0;pointer-events:none;z-index:20}
+  .float-btn{
+    position:absolute;pointer-events:auto;
+    width:34px;height:34px;border-radius:50%;
+    border:1.5px solid var(--accent);background:var(--tool-bg);color:var(--accent);
+    font-size:20px;line-height:1;font-weight:400;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.1);
+    transition:transform .15s, background .15s, color .15s;
+    animation:pop .18s ease-out;
+    transform: translate(-50%, -50%);
+  }
+  .float-btn:hover{background:var(--accent);color:var(--btn-accent-fg)}
+  @keyframes pop{
+    from{ transform: translate(-50%,-50%) scale(.4); opacity:0; }
+    to  { transform: translate(-50%,-50%) scale(1);  opacity:1; }
+  }
+
+  #panel{
+    position:fixed;left:0;top:50%;transform:translate(-110%,-50%);
+    width:230px;max-height:70vh;overflow-y:auto;
+    background:var(--panel-bg);border-radius:0 14px 14px 0;
+    box-shadow:var(--panel-shadow);
+    padding:20px 20px 20px 22px;z-index:30;
+    transition:transform .25s cubic-bezier(.34,1.2,.64,1), background .3s;
+  }
+  #panel.show{transform:translate(0,-50%)}
+  .p-name-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .p-name{font-size:22px;font-weight:700;letter-spacing:1px;word-break:break-all}
+  .p-actions{display:flex;gap:6px;flex-shrink:0}
+  .p-edit{
+    width:26px;height:26px;border-radius:8px;border:none;background:var(--edit-bg);
+    cursor:pointer;color:var(--muted);font-size:13px;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    transition:all .15s;
+  }
+  .p-edit:hover{background:var(--edit-hover-bg);color:var(--accent)}
+  #pDel:hover{background:var(--accent);color:var(--btn-accent-fg)}
+  .p-sub{font-size:12px;color:var(--muted);margin-top:6px;letter-spacing:.5px}
+  .p-sec{margin-top:16px}
+  .p-sec h4{font-size:11px;color:var(--muted-2);font-weight:500;letter-spacing:1px;margin-bottom:7px}
+  .p-tag{
+    display:inline-block;font-size:13px;padding:4px 10px;margin:0 6px 6px 0;
+    background:var(--chip-bg);border-radius:20px;color:var(--chip-fg);
+  }
+  .p-empty{font-size:12px;color:var(--muted-3)}
+
+  #tools{
+    position:fixed;right:16px;top:16px;z-index:40;
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .tool{
+    width:42px;height:42px;border-radius:12px;border:1px solid var(--tool-border);
+    background:var(--tool-bg);cursor:pointer;font-size:18px;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 2px 10px rgba(0,0,0,.07);
+    transition:all .15s;color:var(--ink);
+  }
+  .tool:hover{background:var(--tool-hover);transform:translateY(-1px)}
+  .tool:active{transform:scale(.94)}
+  .tool-sep{height:1px;background:var(--tool-border);margin:2px 5px;border-radius:1px}
+
+  #modal{
+    position:fixed;inset:0;z-index:100;display:none;
+    align-items:center;justify-content:center;background:var(--modal-mask);
+    backdrop-filter:blur(2px);
+  }
+  #modal.show{display:flex}
+  .modal-box{
+    width:300px;background:var(--modal-bg);border-radius:16px;padding:24px;
+    box-shadow:0 20px 60px rgba(0,0,0,.25);
+    animation:modalIn .2s ease-out;
+  }
+  @keyframes modalIn{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+  .modal-box h3{font-size:16px;font-weight:600;margin-bottom:18px;letter-spacing:.5px;color:var(--ink)}
+  .modal-box input{
+    width:100%;height:44px;border:1.5px solid var(--input-border);border-radius:10px;
+    padding:0 14px;font-size:15px;outline:none;font-family:inherit;
+    background:transparent;color:var(--ink);
+    transition:border-color .15s;
+  }
+  .modal-box input::placeholder{color:var(--muted-3)}
+  .modal-box input:focus{border-color:var(--accent)}
+  .gender-pick{display:flex;gap:8px;margin-top:12px}
+  .gender-pick button{
+    flex:1;height:40px;border-radius:10px;border:1.5px solid var(--input-border);
+    background:transparent;cursor:pointer;font-size:14px;font-family:inherit;
+    color:var(--pick-fg);transition:all .15s;
+  }
+  .gender-pick button.active{
+    border-color:var(--accent);color:var(--accent);
+    background:var(--pick-active-bg);font-weight:600;
+  }
+  .modal-actions{display:flex;gap:10px;margin-top:22px}
+  .modal-actions button{
+    flex:1;height:42px;border-radius:10px;border:none;cursor:pointer;
+    font-size:14px;font-family:inherit;font-weight:500;transition:all .15s;
+  }
+  #modalCancel{background:var(--cancel-bg);color:var(--cancel-fg)}
+  #modalCancel:hover{background:var(--cancel-hover)}
+  #modalOk{background:var(--accent);color:var(--btn-accent-fg)}
+  #modalOk:hover{filter:brightness(.92)}
+
+  #hint{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+    font-size:12.5px;color:var(--hint-fg);background:var(--hint-bg);
+    padding:8px 18px;border-radius:20px;z-index:10;
+    box-shadow:0 2px 12px rgba(0,0,0,.06);
+    transition:opacity .4s;white-space:nowrap;
+  }
+  #hint.hide{opacity:0;pointer-events:none}
+
+  #toast{
+    position:fixed;left:50%;top:22px;transform:translate(-50%,-14px);
+    background:var(--panel-bg);color:var(--ink);
+    border:1px solid var(--tool-border);
+    padding:8px 18px;border-radius:20px;font-size:13px;z-index:200;
+    opacity:0;pointer-events:none;
+    box-shadow:0 6px 22px rgba(0,0,0,.16);
+    transition:opacity .25s, transform .25s;
+    white-space:nowrap;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ===== 主题名常驻显示，方便辨认当前主题 ===== */
+  #themeLabel{
+    position:fixed;left:16px;top:16px;z-index:40;
+    font-size:12px;color:var(--muted);
+    background:var(--panel-bg);
+    padding:6px 12px;border-radius:20px;
+    border:1px solid var(--tool-border);
+    transition:background .3s,color .3s,border-color .3s;
+  }
+
+  @media (max-width:520px){
+    #panel{width:190px;padding:16px}
+    .p-name{font-size:18px}
+    .tool{width:38px;height:38px;font-size:16px}
+    #themeLabel{font-size:11px;padding:5px 10px}
+  }
+
+  /* =========================================================
+     打印样式：隐藏 UI、铺满纸张、保证节点与连线可见
+     ========================================================= */
+  @media print {
+    @page { margin: 12mm; }
+
+    html, body {
+      overflow: visible !important;
+      background: #fff !important;
+      color: #000 !important;
+      height: auto !important;
+    }
+
+    #tools, #panel, #overlay, #hint, #modal, #toast,
+    #fileInput, #themeLabel {
+      display: none !important;
+    }
+
+    #grid { display: none !important; }
+
+    #svg {
+      position: static !important;
+      width: 100% !important;
+      height: auto !important;
+      background: #fff !important;
+      touch-action: auto !important;
+      overflow: visible !important;
+    }
+
+    .node .shape {
+      fill: #fff !important;
+      stroke: #000 !important;
+      stroke-width: 2 !important;
+    }
+    .node.selected .shape {
+      fill: #fff !important;
+      stroke: #000 !important;
+      stroke-width: 3 !important;
+    }
+    .node.ghost .shape {
+      fill: #fff !important;
+      stroke: #666 !important;
+      stroke-dasharray: 4 4 !important;
+    }
+    .node.ghost .node-label { fill: #666 !important; }
+
+    .marriage   { stroke: #000 !important; }
+    .descent    { stroke: #666 !important; }
+    .same-person-link { stroke: #999 !important; stroke-dasharray: 6 4 !important; }
+
+    .node-label { fill: #000 !important; font-size: 24px !important; }
+  }
+</style>
+</head>
+<body>
+
+<svg id="svg">
+  <defs>
+    <pattern id="gridPat" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect id="grid" width="100%" height="100%"/>
+  <g id="world">
+    <g id="links"></g>
+    <g id="nodes"></g>
+  </g>
+</svg>
+
+<div id="overlay"></div>
+
+<div id="themeLabel">主题：素雅风</div>
+
+<div id="panel">
+  <div class="p-name-row">
+    <span class="p-name"></span>
+    <div class="p-actions">
+      <button class="p-edit" id="pEdit" title="编辑姓名 / 性别">✎</button>
+      <button class="p-edit" id="pDel" title="删除此人">🗑</button>
+    </div>
+  </div>
+  <div class="p-sub"></div>
+  <div class="p-sec" id="pSpouseSec">
+    <h4>配偶</h4>
+    <div class="p-tags" id="pSpouses"></div>
+  </div>
+  <div class="p-sec" id="pChildSec">
+    <h4>子嗣</h4>
+    <div class="p-tags" id="pChildren"></div>
+  </div>
+</div>
+
+<div id="tools">
+  <button class="tool" id="btnHome" title="复位视图">🏠</button>
+  <button class="tool" id="btnZoomIn" title="放大">＋</button>
+  <button class="tool" id="btnZoomOut" title="缩小">－</button>
+  <div class="tool-sep"></div>
+  <button class="tool" id="btnTheme" title="切换主题">🎨</button>
+  <button class="tool" id="btnSave" title="保存数据文件">💾</button>
+  <button class="tool" id="btnLoad" title="载入数据文件">📂</button>
+  <div class="tool-sep"></div>
+  <button class="tool" id="btnNew" title="新建族谱">🆕</button>
+  <button class="tool" id="btnExport" title="导出 PNG">🖼️</button>
+</div>
+
+<div id="modal">
+  <div class="modal-box">
+    <h3 id="modalTitle">添加</h3>
+    <input id="modalName" type="text" placeholder="请输入姓名" autocomplete="off">
+    <div class="gender-pick">
+      <button data-g="M" id="gM">男 ♂</button>
+      <button data-g="F" id="gF">女 ♀</button>
+    </div>
+    <div class="modal-actions">
+      <button id="modalCancel">取消</button>
+      <button id="modalOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+<div id="hint">点击人物查看 · 双击改名 · 滚轮缩放 · 拖拽平移</div>
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+   0. 常量
+   ========================================================= */
+const NS = 'http://www.w3.org/2000/svg';
+const NW = 64, NH = 64, R = 32;
+const NODE_RADIUS = 2;            /* ← 圆角半径 */
+const PGAP = 42;
+const CGAP = 48;
+const LEVEL = 152;
+const STORAGE_KEY = 'ft_data_v1';  /* 自动保存用的 localStorage 键名 */
+
+/* =========================================================
+   1. 数据层
+   ========================================================= */
+const state = {
+  persons: {},
+  unions:  {},
+  rootId:  null,
+  selected: null
+};
+
+let pidSeq = 0, uidSeq = 0;
+
+function newPerson(name, gender) {
+  let id;
+  do { id = 'p' + (++pidSeq); } while (state.persons[id]);
+  state.persons[id] = { id, name, gender, unions: [] };
+  return id;
+}
+function newUnion(aId, bId) {
+  let id;
+  do { id = 'u' + (++uidSeq); } while (state.unions[id]);
+  state.unions[id] = { id, partners: [aId, bId], children: [] };
+  state.persons[aId].unions.push(id);
+  state.persons[bId].unions.push(id);
+  return id;
+}
+function findByExactName(name) {
+  return Object.values(state.persons).find(p => p.name === name);
+}
+function getSpouses(pid) {
+  const out = [];
+  const p = state.persons[pid];
+  if (!p) return out;
+  for (const uid of p.unions) {
+    const u = state.unions[uid];
+    if (!u) continue;
+    const sid = u.partners.find(x => x !== pid);
+    if (sid && state.persons[sid]) out.push(state.persons[sid]);
+  }
+  return out;
+}
+function getChildren(pid) {
+  const out = [];
+  const p = state.persons[pid];
+  if (!p) return out;
+  for (const uid of p.unions) {
+    const u = state.unions[uid];
+    if (!u) continue;
+    for (const cid of u.children) if (state.persons[cid]) out.push(state.persons[cid]);
+  }
+  return out;
+}
+
+/* 挑选根节点：优先“没有父辈”的人 */
+function pickRootId(persons = state.persons, unions = state.unions) {
+  const ids = Object.keys(persons);
+  if (!ids.length) return null;
+  const hasParent = new Set();
+  for (const u of Object.values(unions)) {
+    for (const c of u.children) hasParent.add(c);
+  }
+  return ids.find(id => !hasParent.has(id)) || ids[0];
+}
+
+/* =========================================================
+   2. 布局引擎
+   ========================================================= */
+function shiftUnion(u, dx) {
+  return {
+    uid: u.uid,
+    aX: u.aX + dx, bX: u.bX + dx, ux: u.ux + dx,
+    uy: u.uy, childY: u.childY,
+    kids: u.kids.map(k => ({ pid: k.pid, x: k.x + dx }))
+  };
+}
+
+function build(pid, depth, visited) {
+  const y = depth * LEVEL;
+
+  if (!state.persons[pid] || visited.has(pid)) {
+    return {
+      nodes: [{ pid, x: NW / 2, y, ghost: true }],
+      unions: [], width: NW, anchor: NW / 2
+    };
+  }
+  visited.add(pid);
+
+  const person = state.persons[pid];
+  const nodes  = [{ pid, x: NW / 2, y, ghost: false }];
+  const unions = [];
+  let cursor  = NW;
+  const anchorX = NW / 2;
+
+  const myUnions = person.unions.filter(uid => state.unions[uid]);
+
+  for (const uid of myUnions) {
+    const u = state.unions[uid];
+    const spouseId = u.partners.find(x => x !== pid);
+    if (!spouseId || !state.persons[spouseId]) continue;
+
+    const ghostSpouse = visited.has(spouseId);
+    const spouseCx = cursor + PGAP + NW / 2;
+    nodes.push({ pid: spouseId, x: spouseCx, y, ghost: ghostSpouse });
+    if (!ghostSpouse) visited.add(spouseId);
+    cursor = spouseCx + NW / 2;
+
+    const unionCx = (anchorX + spouseCx) / 2;
+
+    const kids = (u.children || []).filter(cid => state.persons[cid]);
+    const kidRes = kids.map(cid => build(cid, depth + 1, visited));
+
+    let kidsW = 0;
+    kidRes.forEach((r, i) => { kidsW += r.width + (i ? CGAP : 0); });
+
+    const kidsLeft = unionCx - kidsW / 2;
+    const kidPositions = [];
+    let cc = kidsLeft;
+
+    kidRes.forEach((r, i) => {
+      if (i) cc += CGAP;
+      const dx = cc;
+      r.nodes.forEach(n => nodes.push({ pid: n.pid, x: n.x + dx, y: n.y, ghost: n.ghost }));
+      r.unions.forEach(un => unions.push(shiftUnion(un, dx)));
+      kidPositions.push({ pid: kids[i], x: dx + r.anchor });
+      cc += r.width;
+    });
+
+    cursor = Math.max(cursor, cc);
+
+    unions.push({
+      uid,
+      aX: anchorX, bX: spouseCx, ux: unionCx,
+      uy: y,
+      childY: (depth + 1) * LEVEL - NH / 2,
+      kids: kidPositions
+    });
+  }
+
+  let minX = Infinity, maxX = -Infinity;
+  for (const n of nodes) {
+    minX = Math.min(minX, n.x - NW / 2);
+    maxX = Math.max(maxX, n.x + NW / 2);
+  }
+  if (minX < 0) {
+    const s = -minX;
+    nodes.forEach(n => n.x += s);
+    unions.forEach(u => {
+      u.aX += s; u.bX += s; u.ux += s;
+      u.kids.forEach(k => k.x += s);
+    });
+    maxX += s;
+  }
+
+  return { nodes, unions, width: maxX, anchor: anchorX + (minX < 0 ? -minX : 0) };
+}
+
+let currentLayout = null;
+
+function computeLayout() {
+  if (!state.rootId || !state.persons[state.rootId]) {
+    return { nodes: [], unions: [] };
+  }
+  return build(state.rootId, 0, new Set());
+}
+
+/* =========================================================
+   3. 渲染
+   ========================================================= */
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(NS, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+
+function drawLinks(layout) {
+  const g = document.getElementById('links');
+  g.innerHTML = '';
+
+  const byPid = new Map();
+  for (const n of layout.nodes) {
+    if (!byPid.has(n.pid)) byPid.set(n.pid, []);
+    byPid.get(n.pid).push(n);
+  }
+  for (const [, arr] of byPid) {
+    if (arr.length < 2) continue;
+    const main = arr.find(n => !n.ghost) || arr[0];
+    for (const n of arr) {
+      if (n === main) continue;
+      const mx = (main.x + n.x) / 2;
+      const my = (main.y + n.y) / 2;
+      const d = `M ${main.x} ${main.y} C ${mx} ${main.y}, ${mx} ${n.y}, ${n.x} ${n.y}`;
+      g.appendChild(svgEl('path', { d, class: 'same-person-link' }));
+    }
+  }
+
+  for (const u of layout.unions) {
+    g.appendChild(svgEl('path', {
+      d: `M ${u.aX} ${u.uy} L ${u.bX} ${u.uy}`,
+      class: 'marriage'
+    }));
+
+    if (u.kids.length) {
+      const busY = u.childY - 30;
+      const xs = u.kids.map(k => k.x);
+      const minKx = Math.min(u.ux, ...xs);
+      const maxKx = Math.max(u.ux, ...xs);
+
+      g.appendChild(svgEl('path', {
+        d: `M ${u.ux} ${u.uy} L ${u.ux} ${busY}`,
+        class: 'descent'
+      }));
+      // 无论几个孩子，都画水平线，范围包含父母下垂点 u.ux
+      g.appendChild(svgEl('path', {
+        d: `M ${minKx} ${busY} L ${maxKx} ${busY}`,
+        class: 'descent'
+      }));
+      for (const k of u.kids) {
+        g.appendChild(svgEl('path', {
+          d: `M ${k.x} ${busY} L ${k.x} ${u.childY}`,
+          class: 'descent'
+        }));
+      }
+    }
+  }
+}
+
+/* 取用于展示的“末尾字”：优先取最后一个字符，若末尾是空格则向前找 */
+function lastNameChar(name) {
+  const s = String(name == null ? '' : name).trim();
+  if (!s) return '?';
+  return s.charAt(s.length - 1) || '?';
+}
+
+function drawNodes(layout) {
+  const g = document.getElementById('nodes');
+  g.innerHTML = '';
+
+  for (const n of layout.nodes) {
+    const person = state.persons[n.pid];
+    if (!person) continue;
+
+    const cls = ['node'];
+    if (n.ghost) cls.push('ghost');
+    if (state.selected === n.pid && !n.ghost) cls.push('selected');
+
+    const nodeG = svgEl('g', {
+      transform: `translate(${n.x},${n.y})`,
+      class: cls.join(' ')
+    });
+    nodeG.dataset.pid = n.pid;
+
+    if (person.gender === 'F') {
+      nodeG.appendChild(svgEl('circle', { r: R, class: 'shape' }));
+    } else {
+      nodeG.appendChild(svgEl('rect', {
+        x: -NW / 2, y: -NH / 2, width: NW, height: NH,
+        rx: NODE_RADIUS, ry: NODE_RADIUS, class: 'shape'
+      }));
+    }
+
+    const t = svgEl('text', { class: 'node-label' });
+    t.textContent = lastNameChar(person.name);
+    nodeG.appendChild(t);
+
+    nodeG.addEventListener('pointerdown', e => e.stopPropagation());
+    nodeG.addEventListener('click', e => {
+      e.stopPropagation();
+      selectPerson(n.pid);
+    });
+    nodeG.addEventListener('dblclick', e => {
+      e.stopPropagation();
+      e.preventDefault();
+      openRename(n.pid);
+    });
+
+    g.appendChild(nodeG);
+  }
+}
+
+/* =========================================================
+   4. 视图（缩放 / 平移）
+   ========================================================= */
+const view = { x: 0, y: 0, k: 1 };
+const svg = document.getElementById('svg');
+const world = document.getElementById('world');
+
+function toScreen(wx, wy) {
+  return { x: wx * view.k + view.x, y: wy * view.k + view.y };
+}
+
+function applyView() {
+  world.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`);
+  updateGridPattern();
+  updateOverlay();
+}
+
+function updateGridPattern() {
+  let g = 40 * view.k;
+  while (g < 26) g *= 2;
+  while (g > 110) g /= 2;
+
+  const pat = document.getElementById('gridPat');
+  pat.setAttribute('width', g);
+  pat.setAttribute('height', g);
+  pat.querySelector('path').setAttribute('d', `M ${g} 0 L 0 0 0 ${g}`);
+  pat.setAttribute('patternTransform', `translate(${view.x % g}, ${view.y % g})`);
+}
+
+function zoomAt(cx, cy, factor) {
+  const k2 = Math.min(3, Math.max(0.15, view.k * factor));
+  const f = k2 / view.k;
+  view.x = cx - (cx - view.x) * f;
+  view.y = cy - (cy - view.y) * f;
+  view.k = k2;
+  applyView();
+}
+
+function fitView(animate) {
+  const layout = currentLayout;
+  if (!layout || !layout.nodes.length) return;
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const n of layout.nodes) {
+    minX = Math.min(minX, n.x - NW / 2);
+    maxX = Math.max(maxX, n.x + NW / 2);
+    minY = Math.min(minY, n.y - NH / 2);
+    maxY = Math.max(maxY, n.y + NH / 2);
+  }
+  const padX = 120, padY = 130;
+  const w = (maxX - minX) + padX * 2;
+  const h = (maxY - minY) + padY * 2;
+
+  const k = Math.min(window.innerWidth / w, window.innerHeight / h, 1.4);
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+
+  const targetX = window.innerWidth / 2 - cx * k;
+  const targetY = window.innerHeight / 2 - cy * k;
+
+  if (animate) {
+    animateView(targetX, targetY, k, 380);
+  } else {
+    view.x = targetX; view.y = targetY; view.k = k;
+    applyView();
+  }
+}
+
+let animId = null;
+function animateView(tx, ty, tk, dur) {
+  cancelAnimationFrame(animId);
+  const sx = view.x, sy = view.y, sk = view.k;
+  const t0 = performance.now();
+  const ease = t => 1 - Math.pow(1 - t, 3);
+
+  function step(now) {
+    const p = Math.min(1, (now - t0) / dur);
+    const e = ease(p);
+    view.x = sx + (tx - sx) * e;
+    view.y = sy + (ty - sy) * e;
+    view.k = sk + (tk - sk) * e;
+    applyView();
+    if (p < 1) animId = requestAnimationFrame(step);
+  }
+  animId = requestAnimationFrame(step);
+}
+
+const pointers = new Map();
+let panStart = null;
+let pinchStart = null;
+
+svg.addEventListener('pointerdown', e => {
+  svg.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size === 1) {
+    panStart = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+    svg.classList.add('grabbing');
+  } else if (pointers.size === 2) {
+    panStart = null;
+    const [a, b] = [...pointers.values()];
+    pinchStart = {
+      dist: Math.hypot(a.x - b.x, a.y - b.y),
+      cx: (a.x + b.x) / 2,
+      cy: (a.y + b.y) / 2,
+      k: view.k,
+      vx: view.x,
+      vy: view.y
+    };
+  }
+});
+
+svg.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size === 1 && panStart) {
+    view.x = panStart.vx + (e.clientX - panStart.x);
+    view.y = panStart.vy + (e.clientY - panStart.y);
+    applyView();
+  } else if (pointers.size === 2 && pinchStart) {
+    const [a, b] = [...pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    const cx = (a.x + b.x) / 2;
+    const cy = (a.y + b.y) / 2;
+
+    const scale = dist / pinchStart.dist;
+    const k2 = Math.min(3, Math.max(0.15, pinchStart.k * scale));
+    const f = k2 / pinchStart.k;
+
+    view.x = cx - (pinchStart.cx - pinchStart.vx) * f;
+    view.y = cy - (pinchStart.cy - pinchStart.vy) * f;
+    view.k = k2;
+    applyView();
+  }
+});
+
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size === 0) {
+    panStart = null;
+    pinchStart = null;
+    svg.classList.remove('grabbing');
+  } else if (pointers.size === 1) {
+    pinchStart = null;
+    const [p] = [...pointers.values()];
+    panStart = { x: p.x, y: p.y, vx: view.x, vy: view.y };
+  }
+}
+svg.addEventListener('pointerup', endPointer);
+svg.addEventListener('pointercancel', endPointer);
+
+svg.addEventListener('wheel', e => {
+  e.preventDefault();
+  const factor = Math.exp(-e.deltaY * 0.0016);
+  zoomAt(e.clientX, e.clientY, factor);
+  hideHint();
+}, { passive: false });
+
+svg.addEventListener('click', () => selectPerson(null));
+
+/* =========================================================
+   5. 选中 / 面板 / 悬浮按钮
+   ========================================================= */
+function selectPerson(pid) {
+  state.selected = pid;
+  updateOverlay();
+  updatePanel();
+
+  document.querySelectorAll('#nodes .node').forEach(el => {
+    el.classList.toggle('selected', el.dataset.pid === pid && !el.classList.contains('ghost'));
+  });
+  hideHint();
+}
+
+function updateOverlay() {
+  const layer = document.getElementById('overlay');
+  layer.innerHTML = '';
+  if (!state.selected || !currentLayout) return;
+
+  const node =
+    currentLayout.nodes.find(n => n.pid === state.selected && !n.ghost) ||
+    currentLayout.nodes.find(n => n.pid === state.selected);
+  if (!node) return;
+
+  const person = state.persons[state.selected];
+  if (!person) return;
+
+  const s = toScreen(node.x, node.y);
+  const offset = Math.max(32, R * view.k + 16);
+
+  const bSpouse = document.createElement('button');
+  bSpouse.className = 'float-btn';
+  bSpouse.textContent = '+';
+  bSpouse.title = '添加配偶';
+  bSpouse.style.left = (s.x + offset) + 'px';
+  bSpouse.style.top = s.y + 'px';
+  bSpouse.addEventListener('click', e => {
+    e.stopPropagation();
+    openAddSpouse(state.selected);
+  });
+  layer.appendChild(bSpouse);
+
+  const married = person.unions.some(uid => state.unions[uid]);
+  if (married) {
+    const bChild = document.createElement('button');
+    bChild.className = 'float-btn';
+    bChild.textContent = '+';
+    bChild.title = '添加子嗣';
+    bChild.style.left = s.x + 'px';
+    bChild.style.top = (s.y + offset) + 'px';
+    bChild.addEventListener('click', e => {
+      e.stopPropagation();
+      openAddChild(state.selected);
+    });
+    layer.appendChild(bChild);
+  }
+}
+
+function updatePanel() {
+  const panel = document.getElementById('panel');
+  const pid = state.selected;
+
+  if (!pid || !state.persons[pid]) {
+    panel.classList.remove('show');
+    return;
+  }
+
+  const p = state.persons[pid];
+  panel.querySelector('.p-name').textContent = p.name;
+  panel.querySelector('.p-sub').textContent = (p.gender === 'M' ? '男' : '女') + ' · 族谱成员';
+
+  const spouseBox = document.getElementById('pSpouses');
+  const childBox = document.getElementById('pChildren');
+
+  const spouses = getSpouses(pid);
+  const children = getChildren(pid);
+
+  spouseBox.innerHTML = spouses.length
+    ? spouses.map(s => `<span class="p-tag">${esc(s.name)}</span>`).join('')
+    : '<span class="p-empty">暂无</span>';
+
+  childBox.innerHTML = children.length
+    ? children.map(c => `<span class="p-tag">${esc(c.name)}</span>`).join('')
+    : '<span class="p-empty">暂无</span>';
+
+  panel.classList.add('show');
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+// 面板里的 ✎ 编辑 / 🗑 删除按钮（事件委托，面板内容重建也不会失效）
+document.getElementById('panel').addEventListener('click', e => {
+  if (!state.selected) return;
+  if (e.target.id === 'pEdit') openRename(state.selected);
+  if (e.target.id === 'pDel')  deletePerson(state.selected);
+});
+
+/* =========================================================
+   6. 弹窗
+   ========================================================= */
+let modalOnOk = null;
+let modalGender = 'M';
+
+const modal      = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalName  = document.getElementById('modalName');
+
+function setGender(g) {
+  modalGender = g;
+  document.getElementById('gM').classList.toggle('active', g === 'M');
+  document.getElementById('gF').classList.toggle('active', g === 'F');
+}
+
+function openModal({ title, defaultGender = 'M', nameValue = '', onOk }) {
+  modalTitle.textContent = title;
+  modalName.value = nameValue;
+  setGender(defaultGender);
+  modalOnOk = onOk;
+  modal.classList.add('show');
+  setTimeout(() => { modalName.focus(); modalName.select(); }, 60);
+}
+
+function closeModal() {
+  modal.classList.remove('show');
+  modalOnOk = null;
+}
+
+document.getElementById('gM').onclick = () => setGender('M');
+document.getElementById('gF').onclick = () => setGender('F');
+document.getElementById('modalCancel').onclick = closeModal;
+
+document.getElementById('modalOk').onclick = submitModal;
+modalName.addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitModal();
+  if (e.key === 'Escape') closeModal();
+});
+
+function submitModal() {
+  const name = modalName.value.trim();
+  if (!name) { modalName.focus(); return; }
+  if (modalOnOk && modalOnOk(name, modalGender) !== false) {
+    closeModal();
+  }
+}
+
+/* =========================================================
+   7. 业务操作
+   ========================================================= */
+
+/* ---- 改名 / 改性别 ---- */
+function openRename(pid) {
+  const p = state.persons[pid];
+  if (!p) return;
+
+  openModal({
+    title: '编辑人物',
+    defaultGender: p.gender,
+    nameValue: p.name,
+    onOk: (name, gender) => {
+      const dup = Object.values(state.persons).find(x => x.name === name && x.id !== pid);
+      if (dup) {
+        alert(`「${name}」已被其他成员使用，请换一个名字。\n\n（如果想合并为同一人，请在添加配偶/子嗣时选“是同一个人”）`);
+        return false;
+      }
+      p.name = name;
+      p.gender = gender;
+      refresh();
+    }
+  });
+}
+
+/* ---- 添加配偶 ---- */
+function openAddSpouse(pid) {
+  const p = state.persons[pid];
+  if (!p) return;
+
+  openModal({
+    title: '添加配偶',
+    defaultGender: p.gender === 'M' ? 'F' : 'M',
+    onOk: (name, gender) => {
+      if (name === p.name) {
+        alert('不能与自己结合');
+        return false;
+      }
+
+      const existing = findByExactName(name);
+
+      if (existing && existing.id !== pid) {
+        const same = confirm(
+          `族谱中已存在「${name}」。\n\n是同一个人吗？\n\n· 点「确定」→ 直接相连，并画淡色虚线标记\n· 点「取消」→ 请换一个名字`
+        );
+        if (!same) return false;
+
+        const already = p.unions.some(uid => {
+          const u = state.unions[uid];
+          return u && u.partners.includes(existing.id);
+        });
+        if (already) {
+          alert('你们已经结合过了');
+          return false;
+        }
+
+        newUnion(pid, existing.id);
+      } else {
+        const nid = newPerson(name, gender);
+        newUnion(pid, nid);
+      }
+
+      refresh();
+      setTimeout(() => fitView(true), 30);
+    }
+  });
+}
+
+/* ---- 添加子嗣 ---- */
+function openAddChild(pid) {
+  const p = state.persons[pid];
+  if (!p) return;
+
+  const unionIds = p.unions.filter(uid => state.unions[uid]);
+  if (!unionIds.length) {
+    alert('请先添加配偶');
+    return;
+  }
+  const uid = unionIds[unionIds.length - 1];
+  const u = state.unions[uid];
+
+  openModal({
+    title: '添加子嗣',
+    defaultGender: 'M',
+    onOk: (name, gender) => {
+      const existing = findByExactName(name);
+
+      if (existing) {
+        const same = confirm(
+          `族谱中已存在「${name}」。\n\n是同一个人吗？\n\n· 点「确定」→ 直接相连，并画淡色虚线标记\n· 点「取消」→ 请换一个名字`
+        );
+        if (!same) return false;
+
+        if (u.children.includes(existing.id)) {
+          alert('这位已经是子嗣了');
+          return false;
+        }
+        u.children.push(existing.id);
+      } else {
+        const nid = newPerson(name, gender);
+        u.children.push(nid);
+      }
+
+      refresh();
+      setTimeout(() => fitView(true), 30);
+    }
+  });
+}
+
+/* ---- 删除人物 ---- */
+function deletePerson(pid) {
+  const person = state.persons[pid];
+  if (!person) return;
+
+  const spouses = getSpouses(pid);
+  const kids    = getChildren(pid);
+
+  let msg = `确定删除「${person.name}」吗？`;
+  if (spouses.length) {
+    msg += `\n\n· 与 ${spouses.map(s => s.name).join('、')} 的配偶关系将一并解除`;
+  }
+  if (kids.length) {
+    msg += `\n· 子嗣（${kids.map(c => c.name).join('、')}）与本人的连线会被移除`;
+  }
+  msg += '\n\n此操作不可撤销。';
+  if (!confirm(msg)) return;
+
+  /* 1. 拆掉本人参与的所有婚姻 */
+  const myUnions = [...(state.persons[pid].unions || [])];
+  for (const uid of myUnions) {
+    const u = state.unions[uid];
+    if (!u) continue;
+
+    const otherId = u.partners.find(x => x !== pid);
+
+    if (otherId && state.persons[otherId]) {
+      state.persons[otherId].unions =
+        state.persons[otherId].unions.filter(x => x !== uid);
+
+      /* 子嗣尽量转挂到对方的下一个婚姻，避免整支消失 */
+      if (u.children.length) {
+        const nextUid = state.persons[otherId].unions.find(x => state.unions[x]);
+        if (nextUid) {
+          const nx = state.unions[nextUid];
+          for (const c of u.children) {
+            if (!nx.children.includes(c)) nx.children.push(c);
+          }
+        }
+      }
+    }
+    delete state.unions[uid];
+  }
+
+  /* 2. 从其它婚姻的子嗣列表中移除本人 */
+  for (const u of Object.values(state.unions)) {
+    u.children = u.children.filter(c => c !== pid);
+  }
+
+  /* 3. 删除人物本体 */
+  delete state.persons[pid];
+
+  /* 4. 清理选中态与根节点 */
+  if (state.selected === pid) state.selected = null;
+  if (!state.persons[state.rootId]) {
+    state.rootId = pickRootId();
+  }
+
+  /* 5. 若已空，重建“始祖” */
+  if (!Object.keys(state.persons).length) {
+    const rid = newPerson('始祖', 'M');
+    state.rootId = rid;
+    refresh();
+    setTimeout(() => fitView(true), 30);
+    openRename(rid);
+    showToast('族谱已清空，请填写第一位成员');
+    return;
+  }
+
+  refresh();
+  setTimeout(() => fitView(true), 30);
+  showToast(`已删除「${person.name}」`);
+}
+
+/* =========================================================
+   8. 总刷新（同时触发自动保存）
+   ========================================================= */
+function refresh() {
+  currentLayout = computeLayout();
+  drawLinks(currentLayout);
+  drawNodes(currentLayout);
+  applyView();
+  updatePanel();
+  saveLocal();          /* ← 自动保存 */
+}
+
+/* =========================================================
+   8.5 自动保存 / 恢复
+   ========================================================= */
+function saveLocal() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      format: 'family-tree',
+      version: 1,
+      savedAt: new Date().toISOString(),
+      rootId: state.rootId,
+      persons: state.persons,
+      unions: state.unions
+    }));
+  } catch (e) {
+    /* 隐私模式 / 空间不足等情况静默忽略 */
+  }
+}
+
+function loadLocal() {
+  let raw = null;
+  try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { return false; }
+  if (!raw) return false;
+  try {
+    applyData(JSON.parse(raw));
+    return Object.keys(state.persons).length > 0;
+  } catch (e) {
+    return false;
+  }
+}
+
+function clearLocal() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+}
+
+/* =========================================================
+   9. 工具条
+   ========================================================= */
+document.getElementById('btnHome').onclick = () => fitView(true);
+
+document.getElementById('btnZoomIn').onclick = () =>
+  zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.25);
+
+document.getElementById('btnZoomOut').onclick = () =>
+  zoomAt(window.innerWidth / 2, window.innerHeight / 2, 0.8);
+
+/* =========================================================
+   导出 PNG 位图
+   ========================================================= */
+document.getElementById('btnExport').onclick = exportPNG;
+
+async function exportPNG() {
+  if (!currentLayout || !currentLayout.nodes.length) {
+    showToast('当前没有可导出的内容');
+    return;
+  }
+  showToast('正在生成 PNG…');
+
+  /* --- 1. 计算所有节点的包围盒 --- */
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const n of currentLayout.nodes) {
+    minX = Math.min(minX, n.x - NW / 2);
+    maxX = Math.max(maxX, n.x + NW / 2);
+    minY = Math.min(minY, n.y - NH / 2);
+    maxY = Math.max(maxY, n.y + NH / 2);
+  }
+  const pad = 60;
+  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const w = maxX - minX;
+  const h = maxY - minY;
+
+  /* --- 2. 目标分辨率：默认 2x，超大时自动降级 --- */
+  const MAX_DIM = 8192;
+  let scale = 2;
+  if (w * scale > MAX_DIM) scale = MAX_DIM / w;
+  if (h * scale > MAX_DIM) scale = Math.min(scale, MAX_DIM / h);
+  if (w * scale > MAX_DIM) scale = MAX_DIM / w;
+
+  const pxW = Math.max(1, Math.round(w * scale));
+  const pxH = Math.max(1, Math.round(h * scale));
+
+  /* --- 3. 把主题变量解算成具体颜色，写进导出的 SVG --- */
+  const vars = readThemeVars();
+  const fontFamily =
+    '-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+
+  const styleText = `
+    .node .shape{fill:${vars['--node-fill']};stroke:${vars['--ink']};stroke-width:2;}
+    .node.selected .shape{stroke:${vars['--accent']};stroke-width:3;fill:${vars['--node-selected-fill']};}
+    .node.ghost .shape{stroke:${vars['--line']};stroke-dasharray:4 4;fill:${vars['--ghost-fill']};}
+    .node.ghost .node-label{fill:${vars['--ghost-label']};}
+    .node-label{font-size:24px;font-weight:600;fill:${vars['--ink']};
+      text-anchor:middle;dominant-baseline:central;font-family:${fontFamily};}
+    .marriage{stroke:${vars['--ink']};stroke-width:2;fill:none;}
+    .descent{stroke:${vars['--line']};stroke-width:1.6;fill:none;}
+    .same-person-link{stroke:${vars['--accent-soft']};stroke-width:1.6;fill:none;
+      stroke-dasharray:6 4;opacity:.85;}
+  `;
+
+  /* --- 4. 克隆内容，去掉视图变换和选中态 --- */
+  const worldClone = world.cloneNode(true);
+  worldClone.removeAttribute('transform');
+  worldClone.querySelectorAll('.node.selected')
+            .forEach(el => el.classList.remove('selected'));
+
+  const inner = new XMLSerializer().serializeToString(worldClone);
+
+  /* --- 5. 组装成独立 SVG（带背景色矩形） --- */
+  const svgStr =
+`<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="${NS}" width="${pxW}" height="${pxH}" viewBox="${minX} ${minY} ${w} ${h}">
+<defs><style><![CDATA[${styleText}]]></style></defs>
+<rect x="${minX}" y="${minY}" width="${w}" height="${h}" fill="${vars['--paper']}"/>
+${inner}
+</svg>`;
+
+  /* --- 6. SVG → Image → Canvas → PNG --- */
+  const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+
+  try {
+    const img = await loadImage(url);
+    const canvas = document.createElement('canvas');
+    canvas.width = pxW;
+    canvas.height = pxH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = vars['--paper'];
+    ctx.fillRect(0, 0, pxW, pxH);
+    ctx.drawImage(img, 0, 0, pxW, pxH);
+
+    canvas.toBlob(blob => {
+      if (!blob) { showToast('生成图片失败'); return; }
+      const d = new Date();
+      const p2 = n => String(n).padStart(2, '0');
+      const fname = `族谱_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_` +
+                    `${p2(d.getHours())}${p2(d.getMinutes())}.png`;
+      downloadBlob(fname, blob);
+      showToast(
+        `已导出 PNG（${pxW}×${pxH}` +
+        (scale < 1 ? `，已按 ${Math.round(scale * 100)}% 缩放` : '') + '）'
+      );
+    }, 'image/png');
+  } catch (err) {
+    console.error(err);
+    showToast('导出失败：' + (err && err.message ? err.message : err));
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+  }
+}
+
+/* 工具函数 */
+function loadImage(src) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = () => rej(new Error('SVG 渲染失败'));
+    img.src = src;
+  });
+}
+
+function readThemeVars() {
+  const cs = getComputedStyle(document.documentElement);
+  const names = [
+    '--ink', '--line', '--accent', '--accent-soft', '--paper',
+    '--node-fill', '--node-selected-fill', '--ghost-fill', '--ghost-label'
+  ];
+  const out = {};
+  for (const n of names) {
+    const v = cs.getPropertyValue(n).trim();
+    out[n] = v || '#000';
+  }
+  return out;
+}
+
+function downloadBlob(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+/* ---- 新建族谱：清空一切（含本地存档），从“始祖”开始 ---- */
+document.getElementById('btnNew').onclick = () => {
+  if (Object.keys(state.persons).length) {
+    if (!confirm('确定要新建族谱吗？当前所有数据将被清空（本地存档也会一并清除）。')) return;
+  }
+  state.persons = {};
+  state.unions = {};
+  state.rootId = null;
+  state.selected = null;
+  pidSeq = 0;
+  uidSeq = 0;
+  clearLocal();
+
+  const rootId = newPerson('始祖', 'M');
+  state.rootId = rootId;
+
+  refresh();
+  setTimeout(() => fitView(false), 20);
+  openRename(rootId);
+};
+
+window.addEventListener('resize', () => applyView());
+
+/* =========================================================
+   10. 提示
+   ========================================================= */
+let hintTimer = setTimeout(hideHint, 7000);
+function hideHint() {
+  clearTimeout(hintTimer);
+  document.getElementById('hint').classList.add('hide');
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
+}
+
+/* =========================================================
+   11. 主题切换
+   ========================================================= */
+const THEMES = [
+  { key: 'default', name: '素雅风' },
+  { key: 'fresh',   name: '清新风' },
+  { key: 'scifi',   name: '科幻风' },
+  { key: 'vscode',  name: '极客风' }
+];
+let themeIndex = 0;
+
+const btnTheme = document.getElementById('btnTheme');
+const themeLabel = document.getElementById('themeLabel');
+
+function applyTheme(key, silent) {
+  let idx = THEMES.findIndex(t => t.key === key);
+  if (idx < 0) idx = 0;
+  themeIndex = idx;
+  const t = THEMES[idx];
+
+  if (t.key === 'default') {
+    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.style.colorScheme = 'only light';
+  } else {
+    document.documentElement.setAttribute('data-theme', t.key);
+    document.documentElement.style.colorScheme =
+      (t.key === 'fresh' || t.key === 'default') ? 'only light' : 'only dark';
+  }
+
+  /* 强制背景色与主题保持一致，避免被浏览器/插件强制反色 */
+  document.documentElement.style.setProperty(
+    'background-color',
+    getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
+    'important'
+  );
+
+  themeLabel.textContent = '主题：' + t.name;
+  btnTheme.title = `切换主题（当前：${t.name}）`;
+
+  try { localStorage.setItem('ft_theme', t.key); } catch (e) {}
+  if (!silent) showToast('已切换到「' + t.name + '」');
+}
+
+btnTheme.addEventListener('click', () => {
+  const next = THEMES[(themeIndex + 1) % THEMES.length];
+  applyTheme(next.key);
+});
+
+/* 恢复上次使用的主题 */
+(function initTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem('ft_theme'); } catch (e) {}
+  applyTheme(saved || 'default', true);
+})();
+
+/* =========================================================
+   12. 数据文件：保存 / 载入
+   ========================================================= */
+function downloadFile(filename, text) {
+  const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/* ---- 保存 ---- */
+document.getElementById('btnSave').onclick = () => {
+  if (!Object.keys(state.persons).length) {
+    showToast('当前没有可保存的数据');
+    return;
+  }
+
+  const data = {
+    format: 'family-tree',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    rootId: state.rootId,
+    persons: state.persons,
+    unions: state.unions
+  };
+
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const fname = `族谱_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}` +
+                `_${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+
+  downloadFile(fname, JSON.stringify(data, null, 2));
+  showToast('已保存数据文件');
+};
+
+/* ---- 载入 ---- */
+const fileInput = document.getElementById('fileInput');
+
+document.getElementById('btnLoad').onclick = () => {
+  if (Object.keys(state.persons).length) {
+    if (!confirm('载入数据会覆盖当前族谱，确定继续吗？')) return;
+  }
+  fileInput.value = '';
+  fileInput.click();
+};
+
+fileInput.addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    let ok = false;
+    try {
+      loadData(JSON.parse(reader.result));
+      ok = true;
+    } catch (err) {
+      alert('载入失败：' + (err && err.message ? err.message : '文件格式不正确'));
+    }
+    if (ok) showToast('已载入族谱数据');
+    fileInput.value = '';
+  };
+  reader.onerror = () => {
+    alert('文件读取失败');
+    fileInput.value = '';
+  };
+  reader.readAsText(f, 'utf-8');
+});
+
+/* 把外部数据清洗后写入 state（不负责刷新界面） */
+function applyData(data) {
+  if (!data || typeof data !== 'object' || !data.persons || typeof data.persons !== 'object') {
+    throw new Error('不是有效的族谱数据');
+  }
+
+  /* --- 清洗人物 --- */
+  const persons = {};
+  for (const [id, p] of Object.entries(data.persons)) {
+    if (!p || typeof p !== 'object') continue;
+    persons[id] = {
+      id,
+      name: String(p.name != null ? p.name : '?'),
+      gender: p.gender === 'F' ? 'F' : 'M',
+      unions: Array.isArray(p.unions) ? p.unions.filter(u => typeof u === 'string') : []
+    };
+  }
+  const validIds = new Set(Object.keys(persons));
+  if (!validIds.size) throw new Error('数据中没有成员');
+
+  /* --- 清洗婚姻 --- */
+  const unions = {};
+  for (const [id, u] of Object.entries(data.unions || {})) {
+    if (!u || typeof u !== 'object') continue;
+    const partners = (Array.isArray(u.partners) ? u.partners : []).filter(x => validIds.has(x));
+    if (partners.length < 2) continue;
+    unions[id] = {
+      id,
+      partners: [partners[0], partners[1]],
+      children: (Array.isArray(u.children) ? u.children : []).filter(x => validIds.has(x))
+    };
+  }
+
+  /* --- 修复双向引用 --- */
+  for (const u of Object.values(unions)) {
+    for (const pid of u.partners) {
+      if (!persons[pid].unions.includes(u.id)) persons[pid].unions.push(u.id);
+    }
+  }
+  for (const p of Object.values(persons)) {
+    p.unions = [...new Set(p.unions)].filter(uid => unions[uid]);
+  }
+
+  /* --- 确定根节点 --- */
+  let rootId = data.rootId;
+  if (!rootId || !persons[rootId]) rootId = pickRootId(persons, unions);
+
+  /* --- 写入状态 --- */
+  state.persons = persons;
+  state.unions = unions;
+  state.rootId = rootId;
+  state.selected = null;
+
+  /* --- 重算 id 序列，避免新建时冲突 --- */
+  const maxN = (obj, prefix) => {
+    let m = 0;
+    for (const id of Object.keys(obj)) {
+      const r = new RegExp('^' + prefix + '(\\d+)$').exec(id);
+      if (r) m = Math.max(m, +r[1]);
+    }
+    return m;
+  };
+  pidSeq = maxN(persons, 'p');
+  uidSeq = maxN(unions, 'u');
+}
+
+function loadData(data) {
+  applyData(data);
+  refresh();
+  setTimeout(() => fitView(true), 30);
+}
+
+/* =========================================================
+   13. 初始化：优先恢复本地存档，没有才用示例数据
+   ========================================================= */
+function buildSample() {
+  state.persons = {};
+  state.unions = {};
+  state.selected = null;
+  pidSeq = 0;
+  uidSeq = 0;
+
+  const grandpa = newPerson('张伯', 'M');
+  state.rootId = grandpa;
+
+  const grandma = newPerson('李秀', 'F');
+  newUnion(grandpa, grandma);
+
+  const s1 = newPerson('张仲', 'M');
+  const d1 = newPerson('张季', 'F');
+
+  const uid = state.persons[grandpa].unions[0];
+  state.unions[uid].children.push(s1, d1);
+
+  const w1 = newPerson('王氏', 'F');
+  newUnion(s1, w1);
+}
+
+(function init() {
+  let restored = false;
+  try { restored = loadLocal(); } catch (e) { restored = false; }
+
+  if (!restored) buildSample();
+
+  refresh();
+
+  requestAnimationFrame(() => {
+    fitView(false);
+    if (!restored) {
+      view.k = Math.min(view.k * 1.15, 1.3);
+      applyView();
+    }
+  });
+
+  if (restored) setTimeout(() => showToast('已恢复上次编辑的族谱'), 400);
+})();
+</script>
+</body>
+</html>

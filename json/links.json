@@ -38,6 +38,18 @@
           "description": "把 Mermaid 代码转成 PNG / SVG 图片。",
           "url": "web/tool/mm_to_png转换器1.0.html",
           "tag": "TOOL"
+        },
+        {
+          "title": "N 段式推理器",
+          "description": "输入前提，推出结论与满足前提的赋值。",
+          "url": "web/tool/N段式推理.html",
+          "tag": "TOOL"
+        },
+        {
+          "title": "布尔逻辑运算器",
+          "description": "布尔表达式求值，生成变量取值与真值表。",
+          "url": "web/tool/布尔逻辑运算器.html",
+          "tag": "TOOL"
         }
       ]
     }

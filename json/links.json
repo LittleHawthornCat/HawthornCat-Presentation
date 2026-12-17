@@ -58,6 +58,18 @@
           "tag": "TOOL"
         }
       ]
+    },
+    {
+      "name": "游戏 / Games",
+      "description": "随手玩一玩的小游戏。",
+      "links": [
+        {
+          "title": "绝对音感测试",
+          "description": "听音辨音：播放一个音符，按下对应琴键得分。",
+          "url": "web/game/sense-of-pitch/index.html",
+          "tag": "GAME"
+        }
+      ]
     }
   ]
 }

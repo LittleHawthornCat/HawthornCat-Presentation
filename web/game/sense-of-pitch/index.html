@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>绝对音感测试</title>
+    <style>
+        body{
+            margin: 0;
+            padding: 20px 20px;
+            height: 100dvh;
+            width: 100dvw;
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .piano{
+            position: relative;      /* 标为子元素参照系 */
+            height: 180px;
+            width: 100%;
+            max-width: 960px;
+            display: flex;
+        }
+
+        .key{
+            box-sizing: border-box;     /* 总宽度不额外计入padding和border */
+            user-select: none;
+            cursor: pointer;
+        }
+
+        .key.white{
+            flex: 0 0 auto;
+            /* 宽度由 JS 设置 */
+            height: 100%;
+            background: #fff;
+            border: 1px solid #333;
+            border-radius: 0 0 5px 5px;     /* 下圆角 */
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: 6px;
+            font-size: 10px;
+            color: #888;
+            transition: background 0.08s;
+        }
+        .key.white:hover{
+            background: #f0f0f0;
+        }
+        .key.white:active{
+            background: #d4d4d4;
+        }
+
+        .key.black{
+            position: absolute;
+            top: 0;
+            height: 62%;
+            background: #1a1a1a;
+            border-radius: 0 0 4px 4px;     /* 下圆角 */
+            box-shadow: 0 3px 5px rgba(0, 0, 0, 0.45);
+            z-index: 2;
+            transition: background .08s;
+        }
+        .key.black:hover{
+            background: #323232;
+        }
+        .key.black:active{
+            background: #515151;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+        }
+
+        .key.correct{
+            outline: 3px solid gold;
+            outline-offset: -3px;
+        }
+        .btn-start{
+            margin: 28px 0 7px 0;
+            padding: 8px 28px;
+            border-radius: 999px;
+            background: #1a1a1a;
+            color: #fff;
+            font-size: 14px;
+            user-select: none;
+            cursor: pointer;
+        }
+
+        .card-score{
+            margin: 7px;
+            font-size: 15px;
+            color: #333;
+        }
+
+        .footer-thanks{
+            margin-top: 24px;
+            font-size: 12px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <h1>快来看看你的绝对音感有多好吧！</h1>
+    <p>作者：26朱恩正</p>
+    <p>规则介绍：共 10 道题，满分 100 分。每题播放一个音符，按下对应琴键即可得分。开始前可以随意弹奏。</p>
+    <div class="piano" id="piano"></div>
+
+    <button class="btn-start">开始</button>
+    <div class="card-score">得分：0</div>
+
+    <script>
+        // ===1. 基本常量===
+        const SEMITONE = Math.pow(2, 1/12); //半音频率比
+        const DECAY_LONG = 0.58; //余音最大值
+        const DECAY_SHORT = 0.34; //余音最小值
+
+        const notes = [
+            {name: 'A2', hasSharp: 1},
+            {name: 'B2', hasSharp: 0},
+
+            {name: 'C3', hasSharp: 1},
+            {name: 'D3', hasSharp: 1},
+            {name: 'E3', hasSharp: 0},
+            {name: 'F3', hasSharp: 1},
+            {name: 'G3', hasSharp: 1},
+            {name: 'A3', hasSharp: 1},
+            {name: 'B3', hasSharp: 0},
+
+            {name: 'C4', hasSharp: 1},
+            {name: 'D4', hasSharp: 1},
+            {name: 'E4', hasSharp: 0},
+            {name: 'F4', hasSharp: 1},
+            {name: 'G4', hasSharp: 1},
+            {name: 'A4', hasSharp: 1},
+            {name: 'B4', hasSharp: 0},
+
+            {name: 'C5', hasSharp: 1},
+            {name: 'D5', hasSharp: 1},
+            {name: 'E5', hasSharp: 0},
+            {name: 'F5', hasSharp: 1},
+            {name: 'G5', hasSharp: 1},
+            {name: 'A5', hasSharp: 1},
+            {name: 'B5', hasSharp: 0},
+
+            {name: 'C6', hasSharp: 0}
+        ];
+
+        const startBtn = document.querySelector('.btn-start');
+        const scoreCard = document.querySelector('.card-score');
+
+        // ===2. 载入音色===
+
+        const audioCtx = new (window.AudioContext)();                                           //用 new 运行构造函数 window.AudioContext，获取总控对象
+        const SAMPLE_BASE = './samples/';   //连接音色库
+        const samples = {};                                                                     // 后续存解码后的音频。key: nameStr, value: AudioBuffer
+        let samplesReady = false;                                                // AudioBuffer -> notes 里的 index
+
+        //只采集白键，name就是文件名。fetch 拿到二进制，再用 decodeAudioData 解码成 AudioBuffer
+        function loadSample(name) {
+            const pms = fetch(SAMPLE_BASE + name + '.mp3')
+                .then(fileStream => fileStream.arrayBuffer())
+                .then(bArray => audioCtx.decodeAudioData(bArray)) 
+                .then(audioBuffer => { samples[name] = audioBuffer;});
+            return pms;
+        }
+
+        const sampleNames = notes.map(noteElement => noteElement.name);
+
+        Promise.all(sampleNames.map(loadSample))
+            .then(() => {
+                console.log('音色加载完成');
+                samplesReady = true;
+            })
+            .catch(() => {
+                alert('音色加载失败，请检查网络后刷新页面');
+            });
+        
+        // 播放函数
+        function playBuffer(buffer, rate, name){
+            if(!buffer){
+                return null; //音色未加载时，不能播放
+            }
+            audioCtx.resume(); //重启总控
+            const srcPlayer = audioCtx.createBufferSource();    //创建播放器
+            const gainNode = audioCtx.createGain();             //创建音量控制节点
+            const ctrlablePlayer = {srcPlayer, gainNode, name};
+            srcPlayer.buffer = buffer;                          //放入磁带
+            srcPlayer.playbackRate.value = rate;                //调制速率 = 调制频率
+            srcPlayer.connect(gainNode).connect(audioCtx.destination);    //播放器 -> 音量控制器 ->音响
+
+            srcPlayer.start();
+            ctrlablePlayer.stopped = false; 
+            return ctrlablePlayer;
+        }
+
+
+        // 辅助函数：反解index
+        function findNoteIndex(notes, targetName){
+            for(let i = 0; i < notes.length; i++){
+                if(notes[i].name === targetName){
+                    return i;
+                }
+            }
+        }
+
+        // 停止函数
+        function stopBuffer(ctrlablePlayer){
+            if (!ctrlablePlayer || ctrlablePlayer.stopped){
+                return; //已停止就直接返回
+            }
+            ctrlablePlayer.stopped = true; 
+
+            //解包
+            const srcPlayer = ctrlablePlayer.srcPlayer;
+            const gainNode = ctrlablePlayer.gainNode;
+            //当前时间
+            const t = audioCtx.currentTime;
+            //余音时间
+            const noteIndex = findNoteIndex(notes, ctrlablePlayer.name);
+            const progress = noteIndex / (notes.length - 1);
+            const decay = DECAY_LONG + (DECAY_SHORT - DECAY_LONG)  * progress; //负相关的线性插值
+
+            gainNode.gain.setValueAtTime(gainNode.gain.value, t);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, t + decay);  // 指数衰减，不能到 0
+            srcPlayer.stop(t + decay + 0.01);
+        }
+
+        // 玩家演奏
+        function playWhite(name){
+            const ctrlablePlayer = playBuffer(samples[name], 1, name);
+            handleAnswer(name);
+            return ctrlablePlayer
+        }
+        function playBlack(name){
+            const ctrlablePlayer = playBuffer(samples[name], SEMITONE, name);
+            handleAnswer(name[0] + '#' + name.slice(1));
+            return ctrlablePlayer
+        }
+
+        // 题目播放
+        function showWhite(name){
+            return playBuffer(samples[name], 1, name);
+        }
+        function showBlack(name){
+            return playBuffer(samples[name], SEMITONE, name);
+        }
+
+        // ===3. 渲染钢琴===
+        const piano = document.getElementById("piano")
+        const numWhiteKeys = notes.length;
+        const whiteKeyWidthRatio = 1 / numWhiteKeys;              //白键宽度占比0.041667
+        const blackKeyWidthRatio = whiteKeyWidthRatio * 0.62;    //黑键宽度占比0.025833
+        const showKeyMap = {}; //真实name对应的播放name
+        const totalKeyNames = []; //所有真实name
+
+
+        function bindKey(elemt, playFunc) {
+            let ctrlablePlayer = null;
+
+            elemt.addEventListener('pointerdown', function(){
+                stopBuffer(ctrlablePlayer); //停止上一个
+                ctrlablePlayer = playFunc();
+            });
+
+            elemt.addEventListener('pointerup', function(){
+                stopBuffer(ctrlablePlayer); //停止上一个
+                ctrlablePlayer = null;
+            });     //松手
+            elemt.addEventListener('pointerleave', function(){
+                stopBuffer(ctrlablePlayer); //停止上一个
+                ctrlablePlayer = null;
+            });     // 滑出
+            elemt.addEventListener('pointercancel', function(){
+                stopBuffer(ctrlablePlayer); //停止上一个
+                ctrlablePlayer = null;
+            });     // 打断
+        }
+
+        notes.forEach((note, index) => {
+            //白键
+            const whiteKey = document.createElement('div');
+            whiteKey.className = "key white";
+            whiteKey.style.width = (whiteKeyWidthRatio * 100) + '%';
+            whiteKey.innerHTML = `<span>${note.name}</span>`;
+            whiteKey.dataset.name = note.name; //DOM数据
+            showKeyMap[note.name] = function(){return showWhite(note.name);}; //题目播放映射
+            totalKeyNames.push(note.name); //总表  
+            bindKey(whiteKey, function(){return playWhite(note.name);}); //按键绑定
+
+            piano.appendChild(whiteKey)
+
+            //黑键（升）
+            if(note.hasSharp){
+                const blackKey = document.createElement('div');
+                const blackName = note.name[0] + '#' + note.name.slice(1); //从每次更新的name中切出黑键名
+                blackKey.className = "key black";
+                blackKey.style.width = (blackKeyWidthRatio * 100) + '%';
+                //白键右边界所在比例 = (index + 1) * whiteKeyWidthRatio
+                blackKey.style.left = (((index + 1) * whiteKeyWidthRatio - blackKeyWidthRatio / 2) * 100) + '%';
+                blackKey.dataset.name = blackName;                 
+                showKeyMap[blackName] = function(){return showBlack(note.name);};
+                totalKeyNames.push(blackName);
+                bindKey(blackKey, function(){return playBlack(note.name);});
+
+                piano.appendChild(blackKey)
+            }
+        });
+
+        // ===4. 测试逻辑===
+        const TOTAL_QUESTIONS = 10;
+        const SCORE_PER_QUESTION = 10;
+
+        const DELAY_BEFORE_PLAY = 350;  //ms 播放题目前的延迟
+        const QS_DURATION = 1400;      //ms 题目音持续时长
+        const DELAY_AFTER_ANSWER = 650;  //ms 答完到下一题的间隔
+
+        const state = {
+            running: false,         //游戏状态
+            score: 0,               //分数 
+            questions: [],          //所有题目
+            currQs: null,           //当前题值
+            currQsIdx: 0,           //当前题号
+            currQsPlayer: null,     //当前题目播放器
+            answered: false,        //作答状态
+            canAnswer: false,       //允许状态
+        };
+
+        function getItem(arr, count){
+            const pool = [...arr];
+            const result = [];
+            for (let i = 0; i < count; i++) {
+                const randomIndex = Math.floor(Math.random() * pool.length);
+                const [picked] = pool.splice(randomIndex, 1); //从randomIndex起，删一个元素
+                result.push(picked); //末尾添加
+            }
+            return result;
+        }
+
+        function stopQuestion(){
+            if (state.currQsPlayer) {
+                stopBuffer(state.currQsPlayer);
+                state.currQsPlayer = null;
+            }
+        }
+
+        function nextQuestion(){
+            if (!state.running) return;
+
+            if (state.currQsIdx >= state.questions.length) {
+                finishTest();
+                return;
+            }
+
+            state.answered = false;
+            state.canAnswer = false;
+            state.currQs = state.questions[state.currQsIdx];
+
+            stopQuestion();
+
+            // 隐藏答案
+            piano.querySelectorAll('.key.correct').forEach(el => el.classList.remove('correct'));
+
+            // 延迟播放
+            setTimeout(() => {
+                if (!state.running || state.answered) return;
+                state.currQsPlayer = showKeyMap[state.currQs]();
+                state.canAnswer = true;
+
+                //播放持续时长计时器
+                const snapshot = state.currQsIdx;
+                setTimeout(() => {
+                    if(snapshot !== state.currQsIdx){
+                        return; // 题号变了，作废
+                    }
+                    if(state.currQsPlayer){
+                        stopBuffer(state.currQsPlayer);
+                        state.currQsPlayer = null;
+                    }
+                }, QS_DURATION);
+            }, DELAY_BEFORE_PLAY);
+        }
+
+        // 辅助函数：算分
+        function calcScore(answerName, targetName) {
+            if(answerName === targetName){
+                return 10;
+            }
+
+            const ansIdx = totalKeyNames.indexOf(answerName);
+            const tarIdx = totalKeyNames.indexOf(targetName);
+
+            const dTarget = Math.abs(ansIdx - tarIdx);//到本音距离
+            const dLow = Math.abs(ansIdx - (tarIdx - 12));//到低八度距离
+            const dHigh = Math.abs(ansIdx - (tarIdx + 12));//到高八度距离
+
+            return Math.max(0, Math.max(10 - dTarget*dTarget, 6 - dLow*dLow, 6 - dHigh*dHigh));//离本音越近分越高，高低八度也合格
+        }
+
+        function handleAnswer(keyName) {
+            if (!state.running || !state.canAnswer || state.answered) return;
+
+            state.answered = true;
+            state.canAnswer = false;
+            
+            // 停止题目音
+            stopQuestion();
+
+            // 显示答案
+            const correctKey = piano.querySelector(`.key[data-name="${state.currQs}"]`); //“$xxx”注入变量寻找特定琴键
+            correctKey.classList.add('correct')
+
+            // 算分
+            const gained = calcScore(keyName, state.currQs);
+            state.score += gained;
+            scoreCard.textContent = `得分：${state.score}`;
+
+            state.currQsIdx++;
+            
+            setTimeout(() => {
+                if (state.running) nextQuestion();
+            }, DELAY_AFTER_ANSWER);
+        }
+
+        function finishTest() {
+            startBtn.disabled = false;
+
+            state.running = false;
+            state.canAnswer = false;
+            state.currQs = null;
+
+            stopQuestion();
+            
+            startBtn.textContent = '开始';
+            scoreCard.textContent = `得分：${state.score} / 100`;
+        }
+
+        function startTest() {
+            if(!samplesReady){
+                alert('音色还在加载，请稍候再试');
+                return;
+            }
+            startBtn.disabled = true;
+
+            stopQuestion();
+
+            state.running = true;
+            state.score = 0;
+            state.currQsIdx = 0;
+            state.questions = getItem(totalKeyNames, TOTAL_QUESTIONS);
+            state.currQs = null;
+            state.answered = false;
+            state.canAnswer = false;
+
+            scoreCard.textContent = '得分：0';
+            startBtn.textContent = '测试中';
+
+            nextQuestion();
+        }
+
+        startBtn.addEventListener('click', startTest);
+    </script>
+    <footer class="footer-thanks">
+        致谢：徐志伟老师、刘洋老师、大模型 DeepSeek
+    </footer>
+</body>
+</html>

@@ -1,0 +1,2633 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SVG 矢量绘图工作台</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1113;
+      --panel: #11191b;
+      --panel-2: #162124;
+      --line: #314043;
+      --line-soft: rgba(142, 161, 153, .16);
+      --text: #d9d7c9;
+      --muted: #899790;
+      --brass: #c2a66b;
+      --brass-light: #ead18c;
+      --green: #83b399;
+      --danger: #d17c6b;
+      --font: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+      --mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; min-width: 320px; display: flex; flex-direction: column; overflow: hidden;
+      background: var(--bg); color: var(--text); font-family: var(--font); font-size: 12px;
+    }
+    button, input, select { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px solid var(--brass-light); outline-offset: 2px; }
+
+    /* ---------- top bar ---------- */
+    .topbar { min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 9px 18px; border-bottom: 1px solid var(--line); background: #0e1618; }
+    .title-block { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .mark { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #6e654d; color: var(--brass-light); font-family: var(--mono); font-size: 10px; letter-spacing: .04em; flex: none; }
+    h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: .08em; white-space: nowrap; }
+    .subtitle { margin-top: 3px; color: var(--muted); font-size: 9px; letter-spacing: .05em; white-space: nowrap; }
+    .top-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .btn { min-height: 30px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 10px; border: 1px solid #415052; border-radius: 3px; background: #182225; color: #bdc6be; transition: border-color .16s, background .16s, color .16s; white-space: nowrap; }
+    .btn:hover { border-color: #7b806b; background: #202c2e; color: #eee8d5; }
+    .btn.primary { border-color: #8c7950; background: #3b3526; color: var(--brass-light); }
+    .btn.primary:hover { background: #4a422d; }
+    .btn.danger { color: #d69a8b; }
+    .btn.icon { min-width: 30px; padding: 5px 7px; font-family: var(--mono); }
+    .btn:disabled { opacity: .35; cursor: default; pointer-events: none; }
+
+    /* ---------- layout ---------- */
+    .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 52px 224px minmax(360px, 1fr) 312px; }
+    .panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); overflow: hidden; }
+    .layers-panel { border-right: 1px solid var(--line); }
+    .inspector-panel { border-left: 1px solid var(--line); }
+
+    /* ---------- tool rail ---------- */
+    .tool-rail { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 0; border-right: 1px solid var(--line); background: #0e1618; overflow: auto; }
+    .tool-btn { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border: 1px solid transparent; border-radius: 4px; background: transparent; color: #8fa198; transition: border-color .14s, background .14s, color .14s; }
+    .tool-btn:hover { background: #172326; color: #e6dfcb; }
+    .tool-btn.active { border-color: #8c7950; background: #302d21; color: var(--brass-light); }
+    .tool-btn svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .rail-sep { width: 26px; height: 1px; background: var(--line); margin: 4px 0; flex: none; }
+    .rail-spacer { flex: 1; }
+
+    /* ---------- layers panel ---------- */
+    .panel-head { min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line-soft); flex: none; }
+    .panel-title { color: #c5cabe; font-size: 11px; font-weight: 500; letter-spacing: .1em; }
+    .panel-badge { color: var(--brass); font-family: var(--mono); font-size: 9px; }
+    .layer-list { flex: 1; min-height: 0; padding: 7px; overflow: auto; }
+    .layer-row { display: grid; grid-template-columns: 25px minmax(0, 1fr) 28px 28px; align-items: center; gap: 4px; min-height: 35px; margin-bottom: 3px; padding: 3px 4px; border: 1px solid transparent; border-radius: 3px; color: #9faea6; cursor: pointer; user-select: none; }
+    .layer-row:hover { background: #172225; }
+    .layer-row.selected { border-color: #766a4d; background: #292a22; color: #ede2c5; }
+    .layer-row.selected.primary { border-color: #bda45f; background: #35311f; color: #f7edd5; }
+    .layer-list.reordering { cursor: grabbing; }
+    .layer-list.reordering .layer-row { transition: transform .15s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+    .layer-row.dragging { position: relative; z-index: 3; transition: none !important; cursor: grabbing; border-color: #b39a5e; background: #34301f; color: #f6edd4; box-shadow: 0 10px 24px rgba(0,0,0,.55); }
+    .layer-row.hidden-layer .layer-name, .layer-row.hidden-layer .layer-type { opacity: .4; }
+    .layer-row.hidden-layer .layer-name { text-decoration: line-through; }
+    .layer-type { display: grid; place-items: center; width: 23px; height: 23px; border: 1px solid #3d4b4c; color: var(--brass); font-family: var(--mono); font-size: 10px; flex: none; }
+    .layer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
+    .mini-btn { width: 26px; height: 24px; padding: 0; border: 0; background: transparent; color: #74857d; font-size: 9px; }
+    .mini-btn:hover { color: var(--brass-light); }
+    .panel-foot { padding: 10px 12px; border-top: 1px solid var(--line-soft); color: #6f8078; font-size: 9px; line-height: 1.75; flex: none; }
+
+    /* ---------- canvas ---------- */
+    .canvas-panel { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #0b1214; }
+    .canvas-head { min-height: 42px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 6px 12px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
+    .selection-name { color: #bfc7bc; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 210px; }
+    .doc-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .mini-label { color: var(--muted); font-size: 9px; letter-spacing: .08em; }
+    .number.mini { width: 58px; min-height: 27px; padding: 3px 5px; text-align: center; font-family: var(--mono); font-size: 10px; }
+    .times { color: #6f8078; font-size: 10px; }
+    .select.compact { width: auto; min-height: 27px; padding: 3px 5px; font-size: 10px; }
+    input[type="color"].mini { width: 30px; height: 27px; padding: 2px; flex: none; }
+    .zoom-control { display: flex; align-items: center; gap: 3px; margin-left: 4px; }
+    .doc-sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; flex: none; }
+    .doc-controls .check { font-size: 9.5px; gap: 4px; }
+    .zoom-control .btn.icon { min-width: 26px; min-height: 26px; padding: 2px 5px; font-size: 10px; }
+    .zoom-value { min-width: 42px; text-align: center; color: var(--brass-light); font-family: var(--mono); font-size: 10px; }
+    .canvas-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden; background: radial-gradient(circle at 50% 45%, #182326, #0a1012 72%); }
+    #editor { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; }
+    #editor.tool-draw { cursor: crosshair; }
+    #editor.pan-ready { cursor: grab; }
+    #editor.panning { cursor: grabbing; }
+    .canvas-status { min-height: 32px; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 12px; border-top: 1px solid var(--line-soft); color: #73847c; font-size: 9.5px; }
+    .status-message { color: #a5b3a9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .status-right { display: flex; align-items: center; gap: 12px; flex: none; }
+    .coordinate { color: var(--brass); font-family: var(--mono); font-size: 9.5px; white-space: nowrap; }
+    .status-hint { white-space: nowrap; }
+    .layer-group { cursor: move; }
+    .layer-group.locked { cursor: default; }
+    .selection-box { fill: rgba(224, 199, 131, .035); stroke: #e0c783; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+    .rot-line { stroke: #b9a56f; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+    .layer-handle { fill: #10191b; stroke: #f1d68c; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: crosshair; }
+    .layer-handle:hover { fill: #3a3421; }
+    .layer-handle.endpoint { fill: var(--brass-light); }
+    .layer-handle.endpoint:hover { fill: #fff0bd; }
+    .rot-handle { fill: #302d21; stroke: #e0c783; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: alias; }
+    .rot-handle:hover { fill: #453e29; }
+    .scale-handle { fill: #e0c783; stroke: #10191b; stroke-width: 1.2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
+    .scale-handle:hover { fill: #fff0bd; stroke: #3b3118; }
+
+    /* ---------- inspector ---------- */
+    .inspector-body { flex: 1; min-height: 0; padding: 12px 13px; overflow: auto; }
+    .empty-inspector { padding: 26px 10px; color: var(--muted); text-align: center; line-height: 1.85; }
+    .plain { border: 0; margin: 0; padding: 0; min-width: 0; display: block; }
+    .plain:disabled { opacity: .55; }
+    .field-section { margin-bottom: 15px; padding-bottom: 13px; border-bottom: 1px solid var(--line-soft); }
+    .field-section:last-child { border-bottom: 0; margin-bottom: 0; }
+    .field-title { margin-bottom: 9px; color: var(--brass); font-size: 9px; letter-spacing: .13em; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 9px; }
+    .field { min-width: 0; display: grid; gap: 4px; align-content: start; }
+    .field.full { grid-column: 1 / -1; }
+    .field-label { color: #86978e; font-size: 9px; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .field-value { color: var(--brass-light); font-family: var(--mono); font-size: 9px; }
+    .hint-inline { color: #6d7d76; font-size: 8.5px; letter-spacing: 0; }
+    .select, .number, .text-input { width: 100%; min-height: 28px; padding: 4px 6px; border: 1px solid #3a494b; border-radius: 2px; background: #0e1719; color: var(--text); font-size: 10.5px; }
+    .number { font-family: var(--mono); font-size: 10px; }
+    input[type="range"] { accent-color: var(--brass); width: 100%; min-width: 0; margin: 0; }
+    input[type="color"] { width: 100%; height: 28px; padding: 2px; border: 1px solid #3a494b; background: #0e1719; cursor: pointer; }
+    .check { display: inline-flex; align-items: center; gap: 6px; color: #aeb9b0; font-size: 10px; white-space: nowrap; cursor: pointer; }
+    .check input { accent-color: var(--brass); }
+    .sec-toggle { margin-bottom: 8px; }
+    .cap-label { margin: 10px 0 6px; }
+    .cap-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .cap-opt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px 4px; border: 1px solid #3a494b; border-radius: 3px; background: #0e1719; color: #9db0a6; font-size: 10px; transition: border-color .14s, background .14s, color .14s; }
+    .cap-opt svg { width: 100%; height: 24px; display: block; }
+    .cap-opt:hover { border-color: #6f7d6c; color: #e6dfcb; }
+    .cap-opt.active { border-color: #8c7950; background: #2a281f; color: var(--brass-light); }
+    .width-slider { margin-top: 7px; display: grid; grid-template-columns: 1fr; }
+    .points-box { max-height: 190px; overflow: auto; margin-bottom: 8px; padding: 6px 6px 1px; border: 1px solid var(--line-soft); border-radius: 3px; background: #0d1517; }
+    .contour-title { margin: 6px 0 5px; color: var(--muted); font-size: 9px; letter-spacing: .06em; }
+    .contour-title:first-child { margin-top: 0; }
+    .point-row { display: grid; grid-template-columns: 36px 1fr 1fr; align-items: center; gap: 6px; margin-bottom: 5px; }
+    .point-label { color: #9aab9f; font-family: var(--mono); font-size: 9px; }
+    .point-row .number { min-height: 25px; padding: 2px 5px; }
+    .geom-hint { margin-top: 8px; color: #6f8078; font-size: 9px; line-height: 1.65; }
+    .geom-hint b { color: var(--brass); font-weight: 500; }
+    .inspector-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 11px 13px; border-top: 1px solid var(--line-soft); flex: none; }
+    .inspector-actions .btn { min-height: 28px; padding: 4px 6px; font-size: 10.5px; }
+    .hidden-input { display: none; }
+
+    /* ---------- mask inspector + code-create modal ---------- */
+    .is-mask { color: #ff8a7a !important; }
+    .layer-type.is-mask { border-color: #8a4038; background: rgba(255, 90, 75, .12); color: #ff8a7a; }
+    .mask-slider { margin-top: 8px; padding: 8px 9px 7px; border: 1px solid rgba(255, 90, 75, .3); border-radius: 3px; background: rgba(255, 90, 75, .06); }
+    .mask-range-label { display: flex !important; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .mask-slider b { color: #ff8a7a; font-family: var(--mono); font-weight: 600; }
+    .mask-slider input[type="range"] { width: 100%; accent-color: #ff5a4b; }
+    .code-modal { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(4, 8, 9, .62); }
+    .code-modal.show { display: flex; }
+    .code-dialog { width: min(720px, 100%); max-height: calc(100vh - 40px); display: flex; flex-direction: column; border: 1px solid #66725a; border-radius: 4px; background: #10191b; box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
+    .code-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line-soft); flex: none; }
+    .code-body { padding: 12px; overflow: auto; }
+    .code-hint { color: #8b9a92; font-size: 10px; line-height: 1.75; margin-bottom: 8px; }
+    .code-hint code { color: var(--brass); font-family: var(--mono); font-size: 9.5px; }
+    #codeInput { width: 100%; min-height: 190px; resize: vertical; padding: 10px; border: 1px solid #33443f; border-radius: 3px; background: #0a1113; color: #d9e0d3; font-family: var(--mono); font-size: 11px; line-height: 1.6; outline: none; tab-size: 2; }
+    #codeInput:focus { border-color: #8c7950; }
+    .code-error { min-height: 17px; margin-top: 6px; color: #ff7a6b; font-size: 10px; line-height: 1.5; }
+    .code-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border-top: 1px solid var(--line-soft); flex: none; }
+    .code-note { color: #6f8078; font-size: 9px; line-height: 1.5; }
+    .code-note b { color: var(--brass); font-family: var(--mono); font-weight: 500; }
+    .code-actions { display: flex; gap: 6px; margin-left: auto; }
+
+    .toast { position: fixed; left: 50%; bottom: 24px; z-index: 20; max-width: calc(100% - 32px); padding: 9px 14px; border: 1px solid #6c654e; background: #25291f; color: #e4d7b4; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); transform: translate(-50%, 15px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; font-size: 10.5px; }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    * { scrollbar-width: thin; scrollbar-color: #33443f transparent; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-thumb { background: #33443f; border-radius: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    @media (max-width: 1180px) {
+      .workspace { grid-template-columns: 48px 196px minmax(330px, 1fr) 286px; }
+      .subtitle { display: none; }
+    }
+    @media (max-width: 960px) {
+      body { overflow: auto; height: auto; }
+      .workspace { flex: none; grid-template-columns: 48px 1fr; grid-template-rows: auto auto auto; }
+      .tool-rail { grid-row: 1 / span 3; }
+      .canvas-panel { order: -1; grid-column: 2; min-height: 62vh; }
+      .layers-panel, .inspector-panel { grid-column: 2; border: 0; border-top: 1px solid var(--line); }
+      .layer-list { max-height: 240px; flex: none; }
+      .inspector-body { overflow: visible; }
+      .inspector-panel { padding-bottom: 6px; }
+    }
+    @media (max-width: 560px) {
+      .topbar { padding-inline: 12px; }
+      .field-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="title-block">
+      <div class="mark"><span>SVG</span></div>
+      <div>
+        <h1>SVG 矢量绘图工作台</h1>
+        <div class="subtitle">直接绘制图形 · 再按一次拖动 · Ctrl 拖端点保持方向调长度（15° 步进旋转）· 框右下角缩放 · Ctrl+点击多选 / Ctrl+A 全选 / Ctrl+C 复制 · 颜色 / 粗细 / 线端 / 上传与下载 SVG</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="sampleBtn" type="button">示例</button>
+      <button class="btn" id="clearBtn" type="button">清空画布</button>
+      <button class="btn" id="importSvgBtn" type="button">上传 SVG</button>
+      <button class="btn" id="copySvgBtn" type="button">复制 SVG</button>
+      <button class="btn primary" id="exportSvgBtn" type="button">下载 SVG</button>
+      <input class="hidden-input" id="importFile" type="file" accept=".svg,image/svg+xml">
+    </div>
+  </header>
+
+  <main class="workspace">
+    <nav class="tool-rail" id="toolRail" aria-label="绘图工具">
+      <button class="tool-btn active" type="button" data-tool="select" title="选择 / 编辑 (V)">
+        <svg viewBox="0 0 20 20"><path d="M4 2.4l9.8 7.6-4.5.6 2.5 4.8-1.9 1-2.5-4.8-3.4 2.7z"/></svg>
+      </button>
+      <button class="tool-btn" type="button" data-tool="line" title="直线 (L)：拖动绘制，Shift 15° 吸附">
+        <svg viewBox="0 0 20 20"><line x1="4.5" y1="15.5" x2="15.5" y2="4.5"/><circle cx="4.5" cy="15.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="15.5" cy="4.5" r="1.7" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="tool-btn" type="button" data-tool="poly" title="折线 / 多边形 (P)：单击逐点，双击或 Enter 结束">
+        <svg viewBox="0 0 20 20"><polyline points="3,14.5 7,6.5 11,12 17,4"/><circle cx="3" cy="14.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="7" cy="6.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="11" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="17" cy="4" r="1.4" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="tool-btn" type="button" data-tool="rect" title="矩形 (R)：拖动绘制，Shift 正方形">
+        <svg viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="11"/></svg>
+      </button>
+      <button class="tool-btn" type="button" data-tool="ellipse" title="圆 / 椭圆 (E)：拖动绘制，Shift 正圆">
+        <svg viewBox="0 0 20 20"><ellipse cx="10" cy="10" rx="7" ry="5.5"/></svg>
+      </button>
+      <button class="tool-btn" type="button" data-tool="triangle" title="三角形 (T)：拖动绘制">
+        <svg viewBox="0 0 20 20"><polygon points="10,3.6 17,16 3,16"/></svg>
+      </button>
+      <button class="tool-btn" type="button" data-tool="hex" title="六边形 (H)：拖动绘制，Shift 正六边形 · Ctrl 拖端点保持平行六边形">
+        <svg viewBox="0 0 20 20"><polygon points="10,3 16.1,6.5 16.1,13.5 10,17 3.9,13.5 3.9,6.5"/></svg>
+      </button>
+      <button class="tool-btn" id="codeNewBtn" type="button" title="代码新建 (C)：粘贴 SVG 标签代码创建图层">
+        <svg viewBox="0 0 20 20"><path d="M7.2 5.6L3.1 10l4.1 4.4"/><path d="M12.8 5.6L16.9 10l-4.1 4.4"/></svg>
+      </button>
+      <div class="rail-sep"></div>
+      <button class="tool-btn" id="undoBtn" type="button" title="撤销 Ctrl+Z" disabled>
+        <svg viewBox="0 0 20 20"><path d="M6 6.5H12a4 4 0 010 8H8"/><path d="M8.6 4L5.8 6.5l2.8 2.6"/></svg>
+      </button>
+      <button class="tool-btn" id="redoBtn" type="button" title="重做 Ctrl+Y / Ctrl+Shift+Z" disabled>
+        <svg viewBox="0 0 20 20"><path d="M14 6.5H8a4 4 0 000 8h4"/><path d="M11.4 4l2.8 2.5-2.8 2.6"/></svg>
+      </button>
+      <div class="rail-spacer"></div>
+    </nav>
+
+    <aside class="panel layers-panel">
+      <div class="panel-head"><span class="panel-title">图层</span><span class="panel-badge" id="layerCount">0 层</span></div>
+      <div class="layer-list" id="layerList"></div>
+      <div class="panel-foot">顶层显示在最前。单击选中，<b>Ctrl+点击</b>多选；选中后再按住上下拖动可调整层次（其余图层自动避让）。双击名称重命名；"显 / 隐" 开关可见性，"开 / 锁" 锁定编辑。右侧"遮罩"可把图层转为红色斑马遮罩，遮挡紧邻下方 1 ~ n 层；左栏 <b>&lt;/&gt;</b>（C）粘贴 SVG 标签新建图层。Ctrl+A 全选 · Ctrl+C 复制 SVG（未选 / 全选复制全部，选中部分复制所选）· Delete 删除 · Ctrl+D 复制 · Ctrl+Z 撤销。</div>
+    </aside>
+
+    <section class="canvas-panel">
+      <div class="canvas-head">
+        <span class="selection-name" id="selectionName">未选中图层</span>
+        <div class="doc-controls">
+          <span class="mini-label">画布</span>
+          <input class="number mini" id="docW" type="number" min="16" max="16384" step="1" title="画布宽度（viewBox 宽）" aria-label="画布宽度">
+          <span class="times">×</span>
+          <input class="number mini" id="docH" type="number" min="16" max="16384" step="1" title="画布高度（viewBox 高）" aria-label="画布高度">
+          <select class="select compact" id="bgSelect" title="画板背景（导出 SVG 时非透明背景会写入背景矩形）" aria-label="画板背景">
+            <option value="#0d1315">深色底</option>
+            <option value="#f4f1e8">浅色底</option>
+            <option value="transparent">透明底</option>
+            <option value="custom">自定义</option>
+          </select>
+          <input type="color" class="mini" id="bgColor" value="#0d1315" title="自定义背景色" aria-label="自定义背景色">
+          <span class="doc-sep"></span>
+          <label class="check" title="显示网格"><input id="gridToggle" type="checkbox" checked><span>网格</span></label>
+          <label class="check" title="拖动 / 绘制时吸附到步长"><input id="snapToggle" type="checkbox" checked><span>吸附</span></label>
+          <select class="select compact" id="snapStep" title="吸附步长（画布单位）" aria-label="吸附步长">
+            <option value="0.5">0.5</option>
+            <option value="1" selected>1</option>
+            <option value="2">2</option>
+            <option value="4">4</option>
+            <option value="8">8</option>
+            <option value="16">16</option>
+            <option value="32">32</option>
+          </select>
+          <div class="zoom-control">
+            <button class="btn icon" id="zoomOut" type="button" title="缩小">−</button>
+            <span class="zoom-value" id="zoomValue">100%</span>
+            <button class="btn icon" id="zoomIn" type="button" title="放大">＋</button>
+            <button class="btn icon" id="zoomFit" type="button" title="适应窗口">适应</button>
+          </div>
+        </div>
+      </div>
+      <div class="canvas-wrap" id="canvasWrap">
+        <svg id="editor" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-label="可编辑矢量画布">
+          <defs>
+            <pattern id="patChecker" width="40" height="40" patternUnits="userSpaceOnUse">
+              <rect width="40" height="40" fill="#131a1c"/>
+              <rect width="20" height="20" fill="#1d2629"/>
+              <rect x="20" y="20" width="20" height="20" fill="#1d2629"/>
+            </pattern>
+            <pattern id="patMinor" patternUnits="userSpaceOnUse"><path id="patMinorPath" fill="none" stroke="#26343a"/></pattern>
+            <pattern id="patMajor" patternUnits="userSpaceOnUse"><path id="patMajorPath" fill="none" stroke="#3b4c4c"/></pattern>
+            <pattern id="patMaskZebra" patternUnits="userSpaceOnUse" width="14" height="14" patternTransform="rotate(-45)">
+              <rect width="14" height="14" fill="#ff5a4b" fill-opacity="0.10"/>
+              <rect width="6.5" height="14" fill="#ff5a4b" fill-opacity="0.52"/>
+            </pattern>
+            <g id="maskDefs"></g>
+          </defs>
+          <rect id="artboardBg" x="0" y="0" width="1024" height="1024" fill="#0d1315" stroke="#4d5955" vector-effect="non-scaling-stroke" pointer-events="none"/>
+          <g id="gridLayer" pointer-events="none">
+            <rect id="gridMinorRect" x="0" y="0" width="1024" height="1024" fill="url(#patMinor)"/>
+            <rect id="gridMajorRect" x="0" y="0" width="1024" height="1024" fill="url(#patMajor)"/>
+            <path id="gridAxes" fill="none" stroke="#7b7250" stroke-dasharray="7 5" vector-effect="non-scaling-stroke"/>
+          </g>
+          <g id="layersRoot"></g>
+          <g id="draftRoot" pointer-events="none"></g>
+          <g id="selectionRoot"></g>
+        </svg>
+      </div>
+      <div class="canvas-status">
+        <span class="status-message" id="statusMessage">点击元素选中，再按一次拖动 · 拖端点（Ctrl：保持方向调长度，六边形保持平行）· 拖框右下角缩放（Ctrl 等比）· Ctrl+点击多选 / Ctrl+A 全选 / Ctrl+C 复制 · Ctrl+↑↓←→ 翻转</span>
+        <span class="status-right">
+          <span class="coordinate" id="coordinate">X — / Y —</span>
+          <span class="status-hint">空格 / 中键平移 · 滚轮缩放</span>
+        </span>
+      </div>
+    </section>
+
+    <aside class="panel inspector-panel">
+      <div class="panel-head"><span class="panel-title">属性</span><span class="panel-badge" id="selectedType">—</span></div>
+      <div class="inspector-body" id="inspectorBody"></div>
+      <div class="inspector-actions">
+        <button class="btn" id="duplicateBtn" type="button">复制图层</button>
+        <button class="btn danger" id="deleteBtn" type="button">删除图层</button>
+        <button class="btn" id="moveUpBtn" type="button">上移一层</button>
+        <button class="btn" id="moveDownBtn" type="button">下移一层</button>
+        <button class="btn" id="moveTopBtn" type="button">置顶</button>
+        <button class="btn" id="moveBottomBtn" type="button">置底</button>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <div class="code-modal" id="codeModal" aria-hidden="true">
+    <div class="code-dialog" role="dialog" aria-modal="true" aria-labelledby="codeTitle">
+      <div class="code-head">
+        <span class="panel-title" id="codeTitle">代码新建物体</span>
+        <button class="btn icon" id="codeClose" type="button" title="关闭 (Esc)" aria-label="关闭">×</button>
+      </div>
+      <div class="code-body">
+        <div class="code-hint">粘贴一个或多个 SVG 图形标签：<code>&lt;line&gt; &lt;polyline&gt; &lt;polygon&gt; &lt;rect&gt; &lt;circle&gt; &lt;ellipse&gt; &lt;path&gt;</code>，可带 <code>&lt;g transform="…"&gt;</code> 包裹与 <code>style="…"</code>。直接写标签即可，不必写 <code>&lt;svg&gt;</code> 外壳（写完整 SVG 也支持）。<code>data-name</code> 或 <code>id</code> 会成为图层名，多个标签会按顺序叠成多个图层。</div>
+        <textarea id="codeInput" spellcheck="false" autocomplete="off" placeholder='&lt;line x1="546.4" y1="701.3" x2="993.8" y2="443.1" id="ly-mxt582qr-1k" data-name="edges · line 6" fill="none" stroke="#a7c0a0" stroke-width="32" stroke-linecap="butt" stroke-linejoin="miter"/&gt;'></textarea>
+        <div class="code-error" id="codeError" role="alert"></div>
+      </div>
+      <div class="code-foot">
+        <span class="code-note">坐标按当前画布坐标系解析：<b id="codeDocSize">1024 × 1024</b> · Ctrl+Enter 载入 · Esc 取消</span>
+        <span class="code-actions">
+          <button class="btn" id="codeCancel" type="button">取消</button>
+          <button class="btn primary" id="codeCreate" type="button">载入图层</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+    const NS = 'http://www.w3.org/2000/svg';
+    const STORAGE_KEY = 'svg-drawing-workbench-v1';
+    const $ = id => document.getElementById(id);
+    const editor = $('editor');
+    const layersRoot = $('layersRoot');
+    const draftRoot = $('draftRoot');
+    const selectionRoot = $('selectionRoot');
+    const canvasWrap = $('canvasWrap');
+
+    /* ================================================================ utils */
+    let uidCounter = 0;
+    const uid = () => 'ly-' + Date.now().toString(36) + '-' + (++uidCounter).toString(36);
+    const clone = v => JSON.parse(JSON.stringify(v));
+    const round2 = v => { const r = Math.round(v * 100) / 100; return Object.is(r, -0) ? 0 : r; };
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const svgNode = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+    const ptsStr = pts => pts.map(p => `${round2(p.x)},${round2(p.y)}`).join(' ');
+
+    const TYPE_LABEL = { line: '直线', poly: '折线 / 多边形', rect: '矩形', circle: '圆形', ellipse: '椭圆', path: '路径' };
+    const TYPE_LETTER = { line: 'L', poly: 'P', rect: 'R', circle: 'O', ellipse: 'E', path: 'D' };
+    const GEOM_KEYS = ['points', 'closed', 'contours', 'x', 'y', 'w', 'h', 'corner', 'cx', 'cy', 'r', 'rx', 'ry'];
+
+    /* ================================================================ state */
+    let doc = { W: 1024, H: 1024, bg: '#0d1315' };
+    let layers = [];
+    let selectedId = null;   // primary selection (drives inspector + handles)
+    let selectedIds = [];    // multi-selection (always contains selectedId when non-empty)
+    let tool = 'select';
+    let view = { x: 0, y: 0, w: 1024, h: 1024 };
+    let fitScale = 1;
+    let spaceDown = false;
+    let drag = null;       // active pointer interaction
+    let draft = null;      // in-progress drawing
+    let history = [];
+    let future = [];
+    let liveBefore = null; // snapshot for live (range / color) edits
+    let toastTimer = 0;
+
+    const selected = () => layers.find(l => l.id === selectedId) || null;
+    const selectedLayers = () => layers.filter(l => selectedIds.includes(l.id));
+    const isSelected = id => selectedIds.includes(id);
+    function selectOnly(id) { selectedId = id || null; selectedIds = id ? [id] : []; }
+    function toggleSelection(id) {
+      if (!layers.some(l => l.id === id)) return;
+      if (selectedIds.includes(id)) {
+        selectedIds = selectedIds.filter(x => x !== id);
+        if (selectedId === id) selectedId = selectedIds[selectedIds.length - 1] || null;
+      } else {
+        selectedIds.push(id);
+        selectedId = id;
+      }
+    }
+    function selectAllLayers() {
+      selectedIds = layers.map(l => l.id);
+      if (!selectedId || !selectedIds.includes(selectedId)) selectedId = selectedIds[selectedIds.length - 1] || null;
+    }
+    function settleSelection() {
+      selectedIds = selectedIds.filter(id => layers.some(l => l.id === id));
+      if (!selected()) {
+        selectedId = layers[0] ? layers[0].id : null;
+        selectedIds = selectedId ? [selectedId] : [];
+      } else if (!selectedIds.includes(selectedId)) selectedIds.push(selectedId);
+    }
+    const snapshot = () => JSON.stringify({ W: doc.W, H: doc.H, bg: doc.bg, layers });
+    const persist = () => { try { localStorage.setItem(STORAGE_KEY, snapshot()); } catch (_) {} };
+    const toast = msg => {
+      $('toast').textContent = msg;
+      $('toast').classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2200);
+    };
+    const status = msg => { $('statusMessage').textContent = msg; };
+    const record = before => { history.push(before); if (history.length > 80) history.shift(); future = []; };
+
+    function mutate(fn, message) {
+      const before = snapshot();
+      fn();
+      settleSelection();
+      record(before);
+      render();
+      if (message) toast(message);
+    }
+    function restore(snap) {
+      const oldW = doc.W, oldH = doc.H;
+      const d = JSON.parse(snap);
+      doc.W = d.W; doc.H = d.H; doc.bg = d.bg; layers = d.layers;
+      settleSelection();
+      drag = null; draft = null; draftRoot.replaceChildren();
+      if (doc.W !== oldW || doc.H !== oldH) fitView(); else render();
+    }
+    function undo() { if (!history.length) return; future.push(snapshot()); restore(history.pop()); toast('已撤销'); }
+    function redo() { if (!future.length) return; history.push(snapshot()); restore(future.pop()); toast('已重做'); }
+
+    /* ================================================================ layer factory / geometry */
+    function defaultStrokeWidth() { return Math.max(1, Math.round(Math.min(doc.W, doc.H) / 110)); }
+
+    function makeLayer(type, patch = {}) {
+      return Object.assign({
+        id: uid(), name: TYPE_LABEL[type] || '图层', type,
+        visible: true, locked: false,
+        strokeEnabled: true, stroke: '#c2a66b', strokeWidth: defaultStrokeWidth(),
+        cap: 'butt', join: 'miter', dash: '', opacity: 1,
+        fillEnabled: false, fill: '#83b399', fillRule: 'evenodd', rotation: 0,
+        hex: false, mask: false, maskCount: 1
+      }, patch);
+    }
+    function uniqueName(base, list) {
+      base = String(base == null ? '图层' : base).trim().slice(0, 60) || '图层';
+      let name = base, n = 2;
+      while (list.some(l => l.name === name)) name = base + ' ' + (n++);
+      return name;
+    }
+    function layerBounds(l) {
+      if (l.type === 'rect') return { x: l.x, y: l.y, w: l.w, h: l.h };
+      if (l.type === 'circle') return { x: l.cx - l.r, y: l.cy - l.r, w: l.r * 2, h: l.r * 2 };
+      if (l.type === 'ellipse') return { x: l.cx - l.rx, y: l.cy - l.ry, w: l.rx * 2, h: l.ry * 2 };
+      let pts = [];
+      if (l.type === 'line' || l.type === 'poly') pts = l.points;
+      else if (l.type === 'path') l.contours.forEach(c => { pts = pts.concat(c.points); });
+      if (!pts.length) return { x: 0, y: 0, w: 0, h: 0 };
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of pts) { if (p.x < x0) x0 = p.x; if (p.x > x1) x1 = p.x; if (p.y < y0) y0 = p.y; if (p.y > y1) y1 = p.y; }
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+    function layerCenter(l) { const b = layerBounds(l); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }
+    function rotPt(p, c, deg) {
+      if (!deg) return { x: p.x, y: p.y };
+      const a = deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      const dx = p.x - c.x, dy = p.y - c.y;
+      return { x: c.x + dx * ca - dy * sa, y: c.y + dx * sa + dy * ca };
+    }
+    function getPivot(l) {
+      if (l.pivot && Number.isFinite(l.pivot.x) && Number.isFinite(l.pivot.y)) return l.pivot;
+      return layerCenter(l);
+    }
+    function setLayerRotation(l, rot) {
+      rot = round2(rot);
+      if (rot !== 0 && (!l.rotation || !(l.pivot && Number.isFinite(l.pivot.x)))) l.pivot = layerCenter(l);
+      l.rotation = rot;
+    }
+    function rotTransform(l) {
+      if (!l.rotation) return '';
+      const pv = getPivot(l);
+      return `rotate(${round2(l.rotation)} ${round2(pv.x)} ${round2(pv.y)})`;
+    }
+    function docToLocal(p, l) { return l.rotation ? rotPt(p, getPivot(l), -l.rotation) : p; }
+    function copyGeom(l, src) { for (const k of GEOM_KEYS) if (src[k] !== undefined) l[k] = clone(src[k]); }
+    function translateLayer(l, dx, dy) {
+      if (!dx && !dy) return;
+      if (l.pivot) { l.pivot.x += dx; l.pivot.y += dy; }
+      if (l.type === 'rect') { l.x += dx; l.y += dy; }
+      else if (l.type === 'circle' || l.type === 'ellipse') { l.cx += dx; l.cy += dy; }
+      else {
+        const pts = l.type === 'path' ? l.contours.reduce((a, c) => a.concat(c.points), []) : l.points;
+        for (const p of pts) { p.x += dx; p.y += dy; }
+      }
+    }
+    function pathD(l) {
+      return l.contours.map(c => c.points.map((p, i) => `${i ? 'L' : 'M'}${round2(p.x)} ${round2(p.y)}`).join(' ') + (c.closed ? 'Z' : '')).join(' ');
+    }
+    // Pointy-top hexagon inscribed in the box (x, y, w, h): vertical left/right edges, apex top & bottom.
+    function hexPoints(x, y, w, h) {
+      return [
+        { x: x + w / 2, y }, { x: x + w, y: y + h / 4 }, { x: x + w, y: y + h * 3 / 4 },
+        { x: x + w / 2, y: y + h }, { x, y: y + h * 3 / 4 }, { x, y: y + h / 4 }
+      ];
+    }
+    // Scale a layer's local geometry about the top-left corner of its local bounds by (sx, sy).
+    function scaleLayerFrom(l, src, b, sx, sy) {
+      copyGeom(l, src);
+      l.type = src.type;
+      const X = x => round2(b.x + (x - b.x) * sx);
+      const Y = y => round2(b.y + (y - b.y) * sy);
+      if (src.pivot) l.pivot = { x: X(src.pivot.x), y: Y(src.pivot.y) };
+      if (l.type === 'rect') {
+        l.x = X(src.x); l.y = Y(src.y);
+        l.w = round2(Math.max(0.5, src.w * sx)); l.h = round2(Math.max(0.5, src.h * sy));
+        l.corner = round2(Math.min(src.corner || 0, l.w / 2, l.h / 2));
+      } else if (l.type === 'circle' || l.type === 'ellipse') {
+        const rx0 = src.type === 'circle' ? src.r : src.rx, ry0 = src.type === 'circle' ? src.r : src.ry;
+        l.cx = X(src.cx); l.cy = Y(src.cy);
+        if (src.type === 'circle' && Math.abs(sx - sy) < 1e-4) l.r = round2(Math.max(0.5, rx0 * sx));
+        else { l.type = 'ellipse'; l.rx = round2(Math.max(0.5, rx0 * sx)); l.ry = round2(Math.max(0.5, ry0 * sy)); }
+      } else if (l.type === 'path') {
+        l.contours.forEach((c, ci) => c.points.forEach((pt, i) => { pt.x = X(src.contours[ci].points[i].x); pt.y = Y(src.contours[ci].points[i].y); }));
+      } else {
+        l.points.forEach((pt, i) => { pt.x = X(src.points[i].x); pt.y = Y(src.points[i].y); });
+      }
+    }
+    // Mirror local geometry about its bounding-box centre line (axis 'h' = left/right, 'v' = up/down).
+    function mirrorLocal(l, axis) {
+      const b = layerBounds(l);
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      const m = p => { if (axis === 'h') p.x = round2(2 * cx - p.x); else p.y = round2(2 * cy - p.y); };
+      if (l.type === 'line' || l.type === 'poly') l.points.forEach(m);
+      else if (l.type === 'path') l.contours.forEach(c => c.points.forEach(m));
+      else if (l.type === 'rect') { if (axis === 'h') l.x = round2(2 * cx - (l.x + l.w)); else l.y = round2(2 * cy - (l.y + l.h)); }
+      else if (l.type === 'circle' || l.type === 'ellipse') { if (axis === 'h') l.cx = round2(2 * cx - l.cx); else l.cy = round2(2 * cy - l.cy); }
+    }
+    // On-screen flip. For a rotated layer: mirror local geometry, negate the rotation and mirror the
+    // pivot (pv' = c + Rθ(c - pv)) so the rendered result is an exact world mirror of the old shape.
+    function flipLayer(l, axis) {
+      const b = layerBounds(l);
+      const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+      const th = l.rotation || 0;
+      let pv2 = null;
+      if (th) {
+        const pv = getPivot(l);
+        pv2 = rotPt({ x: 2 * c.x - pv.x, y: 2 * c.y - pv.y }, c, th);
+      }
+      mirrorLocal(l, axis);
+      if (th) {
+        l.rotation = round2(-th);
+        l.pivot = { x: round2(pv2.x), y: round2(pv2.y) };
+        if (l.rotation === 0) { l.rotation = 0; delete l.pivot; }
+      }
+    }
+    function flipSelected(axis) {
+      const all = selectedLayers();
+      if (!all.length) return;
+      const targets = all.filter(l => !l.locked);
+      if (!targets.length) { status(`「${all[0].name}」已锁定，在图层列表点“锁”解锁后才能翻转`); return; }
+      const before = snapshot();
+      targets.forEach(l => flipLayer(l, axis));
+      if (snapshot() === before) { status(`${targets.length > 1 ? `${targets.length} 个图层` : `「${targets[0].name}」`}翻转后没有变化`); return; }
+      record(before);
+      render();
+      toast(axis === 'h' ? '已左右翻转' : '已上下翻转');
+      const label = targets.length > 1 ? `${targets.length} 个图层` : targets[0].name;
+      status(`已${axis === 'h' ? '左右翻转（Ctrl+←/→ 再按一次翻回）' : '上下翻转（Ctrl+↑/↓ 再按一次翻回）'} · ${label}`);
+    }
+
+    /* ================================================================ colors */
+    const _colorCtx = document.createElement('canvas').getContext('2d');
+    function toHex(str) {
+      if (str == null) return null;
+      str = String(str).trim();
+      if (!str || str === 'none' || str === 'transparent') return null;
+      const low = str.toLowerCase();
+      if (low === 'currentcolor') return '#000000';
+      if (low[0] === '#') {
+        if (low.length === 4) return ('#' + low[1] + low[1] + low[2] + low[2] + low[3] + low[3]);
+        if (low.length === 5) return ('#' + low[1] + low[1] + low[2] + low[2] + low[3] + low[3] + low[4] + low[4]);
+        if (low.length >= 7) return low.slice(0, 7);
+        return null;
+      }
+      _colorCtx.fillStyle = '#010203';
+      _colorCtx.fillStyle = str;
+      const v = _colorCtx.fillStyle;
+      if (v[0] === '#') return v.toLowerCase();
+      const m = v.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+      if (m) {
+        const h = n => clamp(Math.round(Number(n)), 0, 255).toString(16).padStart(2, '0');
+        return '#' + h(m[1]) + h(m[2]) + h(m[3]);
+      }
+      return null;
+    }
+
+    /* ================================================================ SVG node rendering */
+    function shapeNode(l, forHit, unit) {
+      let node = null;
+      if (l.type === 'line') {
+        node = svgNode('line', { x1: round2(l.points[0].x), y1: round2(l.points[0].y), x2: round2(l.points[1].x), y2: round2(l.points[1].y) });
+      } else if (l.type === 'poly') {
+        node = svgNode(l.closed ? 'polygon' : 'polyline', { points: ptsStr(l.points) });
+      } else if (l.type === 'rect') {
+        const a = { x: round2(l.x), y: round2(l.y), width: round2(l.w), height: round2(l.h) };
+        if (l.corner > 0) { a.rx = round2(Math.min(l.corner, l.w / 2)); a.ry = round2(Math.min(l.corner, l.h / 2)); }
+        node = svgNode('rect', a);
+      } else if (l.type === 'circle') {
+        node = svgNode('circle', { cx: round2(l.cx), cy: round2(l.cy), r: round2(l.r) });
+      } else if (l.type === 'ellipse') {
+        node = svgNode('ellipse', { cx: round2(l.cx), cy: round2(l.cy), rx: round2(l.rx), ry: round2(l.ry) });
+      } else if (l.type === 'path') {
+        node = svgNode('path', { d: pathD(l) });
+      }
+      if (!node) return null;
+      if (forHit) {
+        const catchesFill = l.mask || l.fillEnabled || !l.strokeEnabled;
+        node.setAttribute('fill', catchesFill ? 'rgba(0,0,0,0)' : 'none');
+        node.setAttribute('fill-rule', 'nonzero');
+        node.setAttribute('stroke', l.strokeEnabled || !l.fillEnabled ? 'rgba(0,0,0,0)' : 'none');
+        node.setAttribute('stroke-width', Math.max(l.strokeWidth || 0, 12 * unit));
+        node.setAttribute('stroke-linecap', l.cap === 'butt' ? 'butt' : l.cap);
+        node.setAttribute('stroke-linejoin', 'round');
+        node.setAttribute('opacity', Math.max(l.opacity, 0.02));
+        node.style.pointerEvents = catchesFill ? 'all' : 'stroke';
+      } else if (l.mask) {
+        // mask indicator: translucent red diagonal zebra fill + red outline
+        if (l.type === 'line') {
+          node.setAttribute('fill', 'none');
+          node.setAttribute('stroke', MASK_RED);
+          node.setAttribute('stroke-width', round2(Math.max(l.strokeWidth || 0, 6)));
+          node.setAttribute('stroke-linecap', l.cap || 'butt');
+        } else {
+          node.setAttribute('fill', 'url(#patMaskZebra)');
+          if (l.type === 'path') node.setAttribute('fill-rule', l.fillRule);
+          node.setAttribute('stroke', MASK_RED);
+          node.setAttribute('stroke-width', round2(2.4 * unit));
+          node.setAttribute('stroke-linejoin', 'round');
+        }
+      } else {
+        node.setAttribute('fill', l.fillEnabled ? l.fill : 'none');
+        if (l.fillEnabled && l.type === 'path') node.setAttribute('fill-rule', l.fillRule);
+        if (l.strokeEnabled) {
+          node.setAttribute('stroke', l.stroke);
+          node.setAttribute('stroke-width', round2(l.strokeWidth));
+          node.setAttribute('stroke-linecap', l.cap);
+          node.setAttribute('stroke-linejoin', l.join);
+          if (l.join === 'miter') node.setAttribute('stroke-miterlimit', '20');
+          if (l.dash) node.setAttribute('stroke-dasharray', l.dash);
+        } else {
+          node.setAttribute('stroke', 'none');
+        }
+        if (l.opacity < 1) node.setAttribute('opacity', round2(l.opacity));
+      }
+      return node;
+    }
+
+    const MASK_RED = '#ff5a4b';
+
+    // Which layers are hidden inside which mask shapes: layerId -> [mask layers covering it].
+    // A mask covers the n layers directly below it in z-order (maskCount, clamped to the layers below).
+    function maskCoverMap() {
+      const cover = new Map();
+      for (let j = 0; j < layers.length; j++) {
+        const mk = layers[j];
+        if (!mk.mask || !mk.visible) continue;
+        const n = Math.min(Math.max(1, Math.round(mk.maskCount || 1)), j);
+        for (let d = 1; d <= n; d++) {
+          const t = layers[j - d];
+          if (!t || t.mask || !t.visible) continue;
+          if (!cover.has(t.id)) cover.set(t.id, []);
+          cover.get(t.id).push(mk);
+        }
+      }
+      return cover;
+    }
+    function maskSilhouetteNode(l, color) {
+      let node = null;
+      const fillAttrs = { fill: color, stroke: 'none' };
+      if (l.type === 'line') {
+        node = svgNode('line', { x1: round2(l.points[0].x), y1: round2(l.points[0].y), x2: round2(l.points[1].x), y2: round2(l.points[1].y), fill: 'none', stroke: color, 'stroke-width': round2(Math.max(1, l.strokeWidth || 1)), 'stroke-linecap': l.cap || 'butt' });
+      } else if (l.type === 'poly') {
+        node = svgNode('polygon', Object.assign({ points: ptsStr(l.points) }, fillAttrs));
+      } else if (l.type === 'rect') {
+        const a = Object.assign({ x: round2(l.x), y: round2(l.y), width: round2(l.w), height: round2(l.h) }, fillAttrs);
+        if (l.corner > 0) { a.rx = round2(Math.min(l.corner, l.w / 2)); a.ry = round2(Math.min(l.corner, l.h / 2)); }
+        node = svgNode('rect', a);
+      } else if (l.type === 'circle') {
+        node = svgNode('circle', Object.assign({ cx: round2(l.cx), cy: round2(l.cy), r: round2(l.r) }, fillAttrs));
+      } else if (l.type === 'ellipse') {
+        node = svgNode('ellipse', Object.assign({ cx: round2(l.cx), cy: round2(l.cy), rx: round2(l.rx), ry: round2(l.ry) }, fillAttrs));
+      } else if (l.type === 'path') {
+        node = svgNode('path', Object.assign({ d: pathD(l), 'fill-rule': l.fillRule || 'evenodd' }, fillAttrs));
+      }
+      return node;
+    }
+
+    function viewUnit() {
+      const m = editor.getScreenCTM();
+      if (m && m.a) return 1 / m.a;
+      return view.w / Math.max(1, editor.clientWidth);
+    }
+
+    function renderCanvas() {
+      layersRoot.replaceChildren();
+      const unit = viewUnit();
+      const cover = maskCoverMap();
+      // rebuild <mask> defs: white everywhere, black inside the covering mask shapes -> hides covered layers there
+      const mdefs = $('maskDefs');
+      if (mdefs) {
+        mdefs.replaceChildren();
+        for (const [tid, masks] of cover) {
+          const m = svgNode('mask', { id: 'wbm-' + tid, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: round2(doc.W), height: round2(doc.H) });
+          m.append(svgNode('rect', { x: 0, y: 0, width: round2(doc.W), height: round2(doc.H), fill: '#ffffff' }));
+          for (const mk of masks) {
+            const mg = svgNode('g', {});
+            const rt = rotTransform(mk);
+            if (rt) mg.setAttribute('transform', rt);
+            const sil = maskSilhouetteNode(mk, '#000000');
+            if (sil) mg.append(sil);
+            m.append(mg);
+          }
+          mdefs.append(m);
+        }
+      }
+      for (const l of layers) {
+        if (!l.visible) continue;
+        const g = svgNode('g', { class: 'layer-group' + (l.locked ? ' locked' : '') + (l.mask ? ' is-mask-layer' : ''), 'data-id': l.id });
+        const rt = rotTransform(l);
+        if (rt) g.setAttribute('transform', rt);
+        g.append(shapeNode(l, false, unit));
+        if (!l.locked) g.append(shapeNode(l, true, unit));
+        if (cover.has(l.id)) {
+          // untransformed wrapper so the userSpaceOnUse mask stays in document coordinates
+          const wrap = svgNode('g', { class: 'layer-masked', mask: `url(#wbm-${l.id})` });
+          wrap.append(g);
+          layersRoot.append(wrap);
+        } else layersRoot.append(g);
+      }
+      renderSelection();
+    }
+
+    function layerHandles(l) {
+      const out = [];
+      if (l.type === 'line' || l.type === 'poly') {
+        l.points.forEach((p, i) => out.push({
+          x: p.x, y: p.y, h: 'pt:' + i,
+          endpoint: l.type === 'line' || i === 0 || i === l.points.length - 1
+        }));
+      } else if (l.type === 'path') {
+        l.contours.forEach((c, ci) => c.points.forEach((p, i) => out.push({
+          x: p.x, y: p.y, h: `cp:${ci}:${i}`,
+          endpoint: i === 0 || i === c.points.length - 1
+        })));
+      } else if (l.type === 'rect') {
+        out.push(
+          { x: l.x, y: l.y, h: 'rc:0', endpoint: true },
+          { x: l.x + l.w, y: l.y, h: 'rc:1', endpoint: true },
+          { x: l.x + l.w, y: l.y + l.h, h: 'rc:2', endpoint: true },
+          { x: l.x, y: l.y + l.h, h: 'rc:3', endpoint: true }
+        );
+      } else if (l.type === 'circle') {
+        out.push({ x: l.cx, y: l.cy, h: 'ci:0', endpoint: false }, { x: l.cx + l.r, y: l.cy, h: 'ci:1', endpoint: true });
+      } else if (l.type === 'ellipse') {
+        out.push({ x: l.cx, y: l.cy, h: 'el:0', endpoint: false }, { x: l.cx + l.rx, y: l.cy, h: 'el:1', endpoint: true }, { x: l.cx, y: l.cy + l.ry, h: 'el:2', endpoint: true });
+      }
+      return out;
+    }
+
+    function renderSelection() {
+      selectionRoot.replaceChildren();
+      if (tool !== 'select' || draft) return;
+      const unit = viewUnit();
+      const primary = selected();
+      for (const l of selectedLayers()) {
+        if (!l.visible) continue;
+        const isPrimary = !!primary && l.id === primary.id;
+        const b = layerBounds(l);
+        const g = svgNode('g', {});
+        const rt = rotTransform(l);
+        if (rt) g.setAttribute('transform', rt);
+        const pad = 5 * unit;
+        g.append(svgNode('rect', {
+          class: 'selection-box',
+          x: round2(b.x - pad), y: round2(b.y - pad),
+          width: round2(Math.max(b.w, 0.5) + pad * 2), height: round2(Math.max(b.h, 0.5) + pad * 2),
+          rx: round2(2 * unit)
+        }));
+        if (isPrimary && !l.locked) {
+          const hx = b.x + b.w / 2, hy = b.y - 26 * unit;
+          g.append(svgNode('line', { class: 'rot-line', x1: round2(hx), y1: round2(b.y), x2: round2(hx), y2: round2(hy) }));
+          g.append(svgNode('circle', { class: 'rot-handle', 'data-h': 'rot', cx: round2(hx), cy: round2(hy), r: round2(5 * unit) }));
+          for (const hd of layerHandles(l)) {
+            g.append(svgNode('circle', {
+              class: 'layer-handle' + (hd.endpoint ? ' endpoint' : ''),
+              'data-h': hd.h, cx: round2(hd.x), cy: round2(hd.y),
+              r: round2((hd.endpoint ? 4.6 : 4.0) * unit)
+            }));
+          }
+          // bottom-right scale grip: sits just outside the selection box so it never collides with rect corner handles
+          const sx0 = b.x + b.w + pad, sy0 = b.y + b.h + pad;
+          g.append(svgNode('rect', {
+            class: 'scale-handle', 'data-h': 'scale',
+            x: round2(sx0), y: round2(sy0), width: round2(9 * unit), height: round2(9 * unit), rx: round2(1.6 * unit)
+          }));
+        }
+        selectionRoot.append(g);
+      }
+    }
+
+    /* ================================================================ draft preview (drawing tools) */
+    function renderDraft() {
+      draftRoot.replaceChildren();
+      if (!draft) return;
+      const unit = viewUnit();
+      const sw = defaultStrokeWidth();
+      const mk = (tag, attrs) => svgNode(tag, Object.assign({
+        fill: 'none', stroke: '#ead18c', 'stroke-width': round2(sw),
+        'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: 0.9
+      }, attrs));
+
+      if (draft.tool === 'poly') {
+        const pts = draft.pts.concat(draft.cur ? [draft.cur] : []);
+        if (pts.length >= 2) draftRoot.append(mk('polyline', { points: ptsStr(pts) }));
+        const first = draft.pts[0];
+        const canClose = draft.pts.length >= 3 && draft.cur && Math.hypot(draft.cur.x - first.x, draft.cur.y - first.y) <= 9 * unit;
+        draft.pts.forEach((p, i) => {
+          draftRoot.append(svgNode('circle', {
+            cx: round2(p.x), cy: round2(p.y), r: round2(4.2 * unit),
+            fill: i === 0 ? (canClose ? '#83b399' : '#ead18c') : '#10191b',
+            stroke: '#ead18c', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke'
+          }));
+        });
+        if (canClose) draftRoot.append(svgNode('circle', { cx: round2(first.x), cy: round2(first.y), r: round2(10 * unit), fill: 'none', stroke: '#83b399', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }));
+        return;
+      }
+      const s = draft.start, c = draft.cur;
+      if (draft.tool === 'line') {
+        draftRoot.append(mk('line', { x1: round2(s.x), y1: round2(s.y), x2: round2(c.x), y2: round2(c.y) }));
+      } else if (draft.tool === 'rect') {
+        const x = Math.min(s.x, c.x), y = Math.min(s.y, c.y);
+        draftRoot.append(mk('rect', { x: round2(x), y: round2(y), width: round2(Math.abs(c.x - s.x)), height: round2(Math.abs(c.y - s.y)), fill: 'rgba(234,209,140,.06)' }));
+      } else if (draft.tool === 'ellipse') {
+        const x = Math.min(s.x, c.x), y = Math.min(s.y, c.y), w = Math.abs(c.x - s.x), h = Math.abs(c.y - s.y);
+        draftRoot.append(mk('ellipse', { cx: round2(x + w / 2), cy: round2(y + h / 2), rx: round2(w / 2), ry: round2(h / 2), fill: 'rgba(234,209,140,.06)' }));
+      } else if (draft.tool === 'triangle') {
+        const x = Math.min(s.x, c.x), y = Math.min(s.y, c.y), w = Math.abs(c.x - s.x), h = Math.abs(c.y - s.y);
+        draftRoot.append(mk('polygon', { points: ptsStr([{ x: x + w / 2, y }, { x: x + w, y: y + h }, { x, y: y + h }]), fill: 'rgba(234,209,140,.06)' }));
+      } else if (draft.tool === 'hex') {
+        const x = Math.min(s.x, c.x), y = Math.min(s.y, c.y), w = Math.abs(c.x - s.x), h = Math.abs(c.y - s.y);
+        draftRoot.append(mk('polygon', { points: ptsStr(hexPoints(x, y, w, h)), fill: 'rgba(234,209,140,.06)' }));
+      }
+    }
+
+    /* ================================================================ doc visuals / view / zoom */
+    function niceStep(v) {
+      v = Math.max(v, 1e-6);
+      const p = Math.pow(2, Math.floor(Math.log2(v)));
+      const m = v / p;
+      return (m < 1.5 ? 1 : m < 3 ? 2 : 4) * p;
+    }
+    function setupPattern(patId, pathId, step) {
+      const pat = $(patId), path = $(pathId);
+      pat.setAttribute('width', step); pat.setAttribute('height', step);
+      path.setAttribute('d', `M${step} 0H0V${step}`);
+    }
+    function syncDocUI() {
+      const bg = $('artboardBg');
+      bg.setAttribute('width', doc.W); bg.setAttribute('height', doc.H);
+      bg.setAttribute('fill', doc.bg === 'transparent' ? 'url(#patChecker)' : doc.bg);
+      $('gridMinorRect').setAttribute('width', doc.W); $('gridMinorRect').setAttribute('height', doc.H);
+      $('gridMajorRect').setAttribute('width', doc.W); $('gridMajorRect').setAttribute('height', doc.H);
+      $('gridAxes').setAttribute('d', `M${round2(doc.W / 2)} 0V${round2(doc.H)} M0 ${round2(doc.H / 2)}H${round2(doc.W)}`);
+      const minor = niceStep(Math.min(doc.W, doc.H) / 32);
+      setupPattern('patMinor', 'patMinorPath', minor);
+      setupPattern('patMajor', 'patMajorPath', minor * 4);
+      if (document.activeElement !== $('docW')) $('docW').value = round2(doc.W);
+      if (document.activeElement !== $('docH')) $('docH').value = round2(doc.H);
+      const preset = ['#0d1315', '#f4f1e8', 'transparent'].includes(doc.bg) ? doc.bg : 'custom';
+      $('bgSelect').value = preset;
+      $('bgColor').value = /^#[0-9a-f]{6}$/i.test(doc.bg) ? doc.bg : '#0d1315';
+    }
+
+    function applyView(re = true) {
+      editor.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+      const unit = viewUnit();
+      $('patMinorPath').setAttribute('stroke-width', unit * 0.85);
+      $('patMajorPath').setAttribute('stroke-width', unit * 1.1);
+      const z = Math.round((1 / unit) / fitScale * 100);
+      $('zoomValue').textContent = (z >= 10 && z <= 9999 ? z : Math.round(z)) + '%';
+      if (re) { renderCanvas(); renderDraft(); }
+    }
+
+    function fitView() {
+      const r = canvasWrap.getBoundingClientRect();
+      const cw = Math.max(60, r.width), ch = Math.max(60, r.height);
+      const pad = 26;
+      const s = Math.max(1e-6, Math.min((cw - pad * 2) / doc.W, (ch - pad * 2) / doc.H));
+      fitScale = s;
+      const vw = cw / s, vh = ch / s;
+      view = { x: doc.W / 2 - vw / 2, y: doc.H / 2 - vh / 2, w: vw, h: vh };
+      applyView();
+    }
+
+    function clientToDoc(cx, cy) {
+      const pt = editor.createSVGPoint(); pt.x = cx; pt.y = cy;
+      const m = editor.getScreenCTM();
+      const p = m ? pt.matrixTransform(m.inverse()) : { x: 0, y: 0 };
+      return { x: p.x, y: p.y };
+    }
+    function eventDoc(e) { return clientToDoc(e.clientX, e.clientY); }
+
+    function zoomAt(cx, cy, factor) {
+      const unit = viewUnit();
+      const s = 1 / unit;
+      const target = clamp(s * factor, fitScale * 0.15, fitScale * 160);
+      const real = target / s;
+      if (Math.abs(real - 1) < 1e-4) return;
+      const before = clientToDoc(cx, cy);
+      view.x = before.x - (before.x - view.x) / real;
+      view.y = before.y - (before.y - view.y) / real;
+      view.w /= real; view.h /= real;
+      applyView();
+    }
+    function zoomBy(f) { const r = canvasWrap.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); }
+
+    /* ================================================================ snapping / angles */
+    const snapOn = () => $('snapToggle').checked;
+    const gridOn = () => $('gridToggle').checked;
+    function snapStep() { const v = Number($('snapStep').value); return v > 0 ? v : 1; }
+    function snapV(v) { return snapOn() ? round2(Math.round(v / snapStep()) * snapStep()) : round2(v); }
+    function constrainAngleFrom(anchor, p, stepDeg = 15) {
+      const dx = p.x - anchor.x, dy = p.y - anchor.y;
+      const len = Math.hypot(dx, dy);
+      const step = stepDeg * Math.PI / 180;
+      const ang = Math.round(Math.atan2(dy, dx) / step) * step;
+      return { x: round2(anchor.x + Math.cos(ang) * len), y: round2(anchor.y + Math.sin(ang) * len) };
+    }
+
+    /* ================================================================ layers panel */
+    function renderLayers() {
+      $('layerCount').textContent = layers.length + ' 层';
+      const html = layers.slice().reverse().map(l => `
+        <div class="layer-row${selectedIds.includes(l.id) ? ' selected' : ''}${selectedIds.length > 1 && l.id === selectedId ? ' primary' : ''}${l.visible ? '' : ' hidden-layer'}" data-id="${esc(l.id)}">
+          <span class="layer-type${l.mask ? ' is-mask' : ''}" title="${l.mask ? '遮罩层 · 遮挡紧邻下方 ' + Math.min(Math.max(1, Math.round(l.maskCount || 1)), layers.indexOf(l)) + ' 层' : (TYPE_LABEL[l.type] || l.type)}">${l.mask ? 'M' : (TYPE_LETTER[l.type] || '?')}</span>
+          <span class="layer-name" title="双击重命名：${esc(l.name)}">${esc(l.name)}</span>
+          <button class="mini-btn" type="button" data-action="visibility" title="显示 / 隐藏">${l.visible ? '显' : '隐'}</button>
+          <button class="mini-btn" type="button" data-action="lock" title="锁定 / 解锁">${l.locked ? '锁' : '开'}</button>
+        </div>`).join('');
+      $('layerList').innerHTML = html || '<div class="empty-inspector"><span>还没有图层。用左侧工具在画布上直接绘制，或点击"上传 SVG"导入一个文件。</span></div>';
+    }
+
+    /* ================================================================ inspector */
+    const CAP_INFO = {
+      butt: { label: '平头', title: 'butt · 矩形线：线端齐平于端点' },
+      round: { label: '圆头', title: 'round · 圆头线：端点半圆外凸' },
+      square: { label: '方头', title: 'square · 方头：端点外延半个线宽' }
+    };
+    function capIcon(v) {
+      const guide = '<path d="M19 2V25M45 2V25" stroke="#5d6d68" stroke-width="1" stroke-dasharray="2 2" fill="none"/>';
+      if (v === 'butt') return `<svg viewBox="0 0 64 26" aria-hidden="true">${guide}<line x1="19" y1="13" x2="45" y2="13" stroke="currentColor" stroke-width="9"/></svg>`;
+      if (v === 'round') return `<svg viewBox="0 0 64 26" aria-hidden="true">${guide}<line x1="23.5" y1="13" x2="40.5" y2="13" stroke="currentColor" stroke-width="9" stroke-linecap="round"/></svg>`;
+      return `<svg viewBox="0 0 64 26" aria-hidden="true">${guide}<line x1="23.5" y1="13" x2="40.5" y2="13" stroke="currentColor" stroke-width="9" stroke-linecap="square"/></svg>`;
+    }
+    function numberField(label, prop, value, step = 1, extra = '') {
+      return `<label class="field"><span class="field-label">${label}</span><input class="number" type="number" step="${step}" data-prop="${prop}" value="${round2(value)}" ${extra}></label>`;
+    }
+    function pointRow(label, x, y, attrs) {
+      return `<div class="point-row"><span class="point-label">${label}</span><input class="number" type="number" step="any" ${attrs} data-axis="x" value="${round2(x)}" aria-label="${label} X"><input class="number" type="number" step="any" ${attrs} data-axis="y" value="${round2(y)}" aria-label="${label} Y"></div>`;
+    }
+    function geometryHtml(l) {
+      const dis = l.locked ? ' disabled' : '';
+      if (l.type === 'line') return l.points.map((p, i) => pointRow('P' + i, p.x, p.y, `data-pt="${i}"${dis}`)).join('');
+      if (l.type === 'poly') return `<div class="points-box">${l.points.map((p, i) => pointRow('P' + i, p.x, p.y, `data-pt="${i}"${dis}`)).join('')}</div>`;
+      if (l.type === 'path') return l.contours.map((c, ci) => `<div class="contour-title">轮廓 ${ci + 1} · ${c.points.length} 点${c.closed ? ' · 闭合' : ''}</div><div class="points-box">${c.points.map((p, i) => pointRow('P' + i, p.x, p.y, `data-cp="${ci}:${i}"${dis}`)).join('')}</div>`).join('');
+      if (l.type === 'rect') return `<div class="field-grid">${numberField('X', 'x', l.x, 1, dis)}${numberField('Y', 'y', l.y, 1, dis)}${numberField('宽度', 'w', l.w, 1, dis + ' min="0.5"')}${numberField('高度', 'h', l.h, 1, dis + ' min="0.5"')}${numberField('圆角', 'corner', l.corner || 0, 1, dis + ' min="0"')}</div>`;
+      if (l.type === 'circle') return `<div class="field-grid">${numberField('中心 X', 'cx', l.cx, 1, dis)}${numberField('中心 Y', 'cy', l.cy, 1, dis)}${numberField('半径', 'r', l.r, 1, dis + ' min="0.5"')}</div>`;
+      if (l.type === 'ellipse') return `<div class="field-grid">${numberField('中心 X', 'cx', l.cx, 1, dis)}${numberField('中心 Y', 'cy', l.cy, 1, dis)}${numberField('半径 X', 'rx', l.rx, 1, dis + ' min="0.5"')}${numberField('半径 Y', 'ry', l.ry, 1, dis + ' min="0.5"')}</div>`;
+      return '';
+    }
+
+    function renderInspector() {
+      const l = selected();
+      const nSel = selectedIds.length;
+      $('selectedType').textContent = l ? (TYPE_LABEL[l.type] || l.type) + (nSel > 1 ? ` · 多选 ${nSel}` : '') : '—';
+      $('selectionName').textContent = l ? `${nSel > 1 ? `已选 ${nSel} 层 · 主选 ` : ''}${l.name}${l.locked ? ' · 已锁定' : ''}` : '未选中图层';
+      ['duplicateBtn', 'deleteBtn', 'moveUpBtn', 'moveDownBtn', 'moveTopBtn', 'moveBottomBtn'].forEach(id => { $(id).disabled = !l; });
+      if (!l) {
+        $('inspectorBody').innerHTML = '<div class="empty-inspector"><span>在画布上选择一个图形，或在左侧图层列表中点选，即可调整颜色、粗细、线端、填充与几何坐标。</span></div>';
+        return;
+      }
+      const dis = l.locked ? ' disabled' : '';
+      const widthMax = Math.max(64, Math.round(Math.max(doc.W, doc.H) / 6));
+      const polyInfo = l.type === 'poly' ? `<div class="field-label" style="margin-bottom:6px">${l.points.length} 个顶点 · ${l.closed ? '闭合' : '开放'}</div>` : '';
+      const belowCount = layers.indexOf(l);
+      const maskMax = Math.max(1, belowCount);
+      const maskSel = l.mask ? clamp(Math.round(l.maskCount || 1), 1, maskMax) : 1;
+      const maskEff = belowCount ? Math.min(maskSel, belowCount) : 0;
+      const maskSection = `
+          <section class="field-section">
+            <div class="field-title">遮罩</div>
+            <label class="check sec-toggle"><input type="checkbox" data-prop="mask"${l.mask ? ' checked' : ''}${dis}><span>转为遮罩 <span class="hint-inline">红边 + 红色斜斑马线</span></span></label>
+            ${l.mask ? `<div class="mask-slider">
+              <div class="field-label mask-range-label"><span>遮挡比自己低 <b id="maskCountValue">${maskSel}</b> 层</span><span class="field-value">下方共 ${belowCount} 层</span></div>
+              <input type="range" data-prop="maskCount" min="1" max="${maskMax}" step="1" value="${maskSel}"${belowCount === 0 ? ' disabled' : ''}${dis} aria-label="遮挡比自己低多少层">
+              <div class="geom-hint" id="maskHint">${belowCount ? `遮挡紧邻下方第 1 ~ ${maskEff} 层；被遮区域透明，透出画布背景与网格，上方图层不受影响。` : '它下方没有图层：上移遮罩，或把要遮挡的图层移到它下面。'}</div>
+            </div>` : `<div class="geom-hint">勾选后该图层变为红边 + 红色斜斑马线的透明遮罩，遮挡紧邻下方第 1 ~ n 层（被遮区域透出背景网格）。</div>`}
+          </section>`;
+      $('inspectorBody').innerHTML = `
+        ${nSel > 1 ? `<section class="field-section"><div class="geom-hint" style="margin-top:0">已多选 <b>${nSel}</b> 个图层。下方属性编辑主选「${esc(l.name)}」；画布再按住任一已选图层可整体拖动，方向键整体微调，Ctrl+方向键整体翻转，Delete 删除所选，Ctrl+C 复制所选 SVG。</div></section>` : ''}
+        <section class="field-section">
+          <div class="field-title">图层</div>
+          <div class="field-grid">
+            <label class="field full"><span class="field-label">名称</span><input class="text-input" type="text" data-prop="name" value="${esc(l.name)}" maxlength="60"></label>
+            <label class="field"><span class="field-label">旋转 ° <span class="hint-inline">Ctrl → 15°</span></span><input class="number" type="number" step="1" data-prop="rotation" value="${round2(l.rotation)}"${dis}></label>
+            <label class="field"><span class="field-label">透明度 <span class="field-value" id="opacityValue">${Math.round(l.opacity * 100)}%</span></span><input type="range" data-prop="opacity" min="0" max="1" step="0.01" value="${l.opacity}"${dis}></label>
+          </div>
+        </section>
+        <fieldset class="plain"${dis}>
+          <section class="field-section">
+            <div class="field-title">描边</div>
+            <label class="check sec-toggle"><input type="checkbox" data-prop="strokeEnabled"${l.strokeEnabled ? ' checked' : ''}><span>启用描边</span></label>
+            <div class="field-grid">
+              <label class="field"><span class="field-label">描边颜色</span><input type="color" data-prop="stroke" value="${esc(l.stroke)}"></label>
+              ${numberField('粗细', 'strokeWidth', l.strokeWidth, 0.5, 'min="0.1"')}
+            </div>
+            <div class="width-slider"><input type="range" data-prop="strokeWidth" min="0.5" max="${widthMax}" step="0.5" value="${Math.min(widthMax, Math.max(0.5, l.strokeWidth))}" aria-label="描边粗细滑块"></div>
+            <div class="field-label cap-label"><span>线端形态</span></div>
+            <div class="cap-options">${['butt', 'round', 'square'].map(v => `<button type="button" class="cap-opt${l.cap === v ? ' active' : ''}" data-cap="${v}" title="${CAP_INFO[v].title}" aria-pressed="${l.cap === v}">${capIcon(v)}<span>${CAP_INFO[v].label}</span></button>`).join('')}</div>
+            <div class="field-grid" style="margin-top:9px">
+              <label class="field"><span class="field-label">转角</span><select class="select" data-prop="join">${[['miter', '尖角 miter'], ['round', '圆角 round'], ['bevel', '斜角 bevel']].map(([v, t]) => `<option value="${v}"${l.join === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+              <label class="field"><span class="field-label">虚线</span><input class="text-input" type="text" data-prop="dash" value="${esc(l.dash)}" placeholder="如 12 8"></label>
+            </div>
+          </section>
+          <section class="field-section">
+            <div class="field-title">填充</div>
+            <label class="check sec-toggle"><input type="checkbox" data-prop="fillEnabled"${l.fillEnabled ? ' checked' : ''}><span>启用填充</span></label>
+            <div class="field-grid">
+              <label class="field"><span class="field-label">填充颜色</span><input type="color" data-prop="fill" value="${esc(l.fill)}"></label>
+              ${l.type === 'path' ? `<label class="field"><span class="field-label">填充规则</span><select class="select" data-prop="fillRule"><option value="evenodd"${l.fillRule === 'evenodd' ? ' selected' : ''}>evenodd 挖空</option><option value="nonzero"${l.fillRule === 'nonzero' ? ' selected' : ''}>nonzero 实心</option></select></label>` : ''}
+            </div>
+          </section>
+          ${maskSection}
+          <section class="field-section">
+            <div class="field-title">几何</div>
+            ${polyInfo}
+            ${geometryHtml(l)}
+            <div class="geom-hint">拖拽画布上的控制点编辑端点 · 按住 <b>Ctrl</b> 拖动端点：方向锁定、只调长度；指针转开则以 <b>15°</b> 步进旋转（0° 即保持原方向）${l.hex ? ' · <b>六边形</b>按住 <b>Ctrl</b> 拖端点时对顶点绕中心镜像，保持平行六边形' : ''}<br>拖选中框<b>右下角方块</b>缩放（按住 <b>Ctrl</b> 等比）· 画布上第一次按下只选中，再按一次才可拖动 · <b>Ctrl+点击</b>多选 · <b>Ctrl+←/→</b> 左右翻转 · <b>Ctrl+↑/↓</b> 上下翻转</div>
+          </section>
+        </fieldset>`;
+      $('undoBtn').disabled = !history.length;
+      $('redoBtn').disabled = !future.length;
+    }
+
+    function render() {
+      syncDocUI();
+      renderCanvas();
+      renderLayers();
+      renderInspector();
+      renderDraft();
+      $('undoBtn').disabled = !history.length;
+      $('redoBtn').disabled = !future.length;
+      persist();
+    }
+
+    /* ================================================================ tools */
+    const TOOL_HINTS = {
+      select: '点击元素选中，再按一次拖动 · Ctrl+点击多选 · 拖端点（Ctrl：保持方向调长度，六边形保持平行）· 拖框右下角缩放（Ctrl 等比）· 拖旋转手柄旋转 · Ctrl+←/→ 左右翻转，Ctrl+↑/↓ 上下翻转',
+      line: '直线：按住拖动绘制 · 按住 Shift 以 15° 吸附方向',
+      poly: '折线：单击逐点绘制 · 双击或 Enter 结束 · 点击起点闭合 · Shift 15° 吸附 · Esc 取消',
+      rect: '矩形：按住拖动绘制 · Shift 画正方形',
+      ellipse: '椭圆 / 圆：按住拖动绘制 · Shift 画正圆',
+      triangle: '三角形：按住拖动绘制外接框',
+      hex: '六边形：按住拖动绘制外接框 · Shift 画正六边形 · 按住 Ctrl 拖端点保持对边平行（平行六边形）'
+    };
+    function setTool(t) {
+      if (draft) { draft = null; draftRoot.replaceChildren(); }
+      if (drag && drag.kind === 'draft') drag = null;
+      tool = t;
+      document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+      editor.classList.toggle('tool-draw', t !== 'select');
+      status(TOOL_HINTS[t] || '');
+      renderCanvas();
+      renderDraft();
+    }
+
+    /* ================================================================ drawing: shape drafts */
+    function startDraft(e, p) {
+      editor.setPointerCapture(e.pointerId);
+      const start = { x: snapV(p.x), y: snapV(p.y) };
+      draft = { tool, start, cur: { x: start.x, y: start.y } };
+      drag = { kind: 'draft' };
+      renderDraft();
+    }
+    function updateDraftDrag(p, e) {
+      let cur = { x: snapV(p.x), y: snapV(p.y) };
+      const s = draft.start;
+      if (e.shiftKey) {
+        if (draft.tool === 'line') cur = constrainAngleFrom(s, p);
+        else if (draft.tool === 'hex') {
+          // regular hexagon: height = side, width = side * √3/2
+          const dx = p.x - s.x, dy = p.y - s.y;
+          const side = Math.max(Math.abs(dx) / (Math.sqrt(3) / 2), Math.abs(dy));
+          cur = { x: snapV(s.x + (dx < 0 ? -1 : 1) * side * Math.sqrt(3) / 2), y: snapV(s.y + (dy < 0 ? -1 : 1) * side) };
+        } else {
+          const dx = p.x - s.x, dy = p.y - s.y;
+          const m = Math.max(Math.abs(dx), Math.abs(dy));
+          const sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
+          cur = { x: snapV(s.x + sx * m), y: snapV(s.y + sy * m) };
+        }
+      }
+      draft.cur = cur;
+      const dx = cur.x - s.x, dy = cur.y - s.y;
+      if (draft.tool === 'line') status(`直线 · 长 ${round2(Math.hypot(dx, dy))} · 角度 ${round2(Math.atan2(dy, dx) * 180 / Math.PI)}°`);
+      else status(`${draft.tool === 'rect' ? '矩形' : draft.tool === 'ellipse' ? '椭圆' : draft.tool === 'hex' ? '六边形' : '三角形'} · ${round2(Math.abs(dx))} × ${round2(Math.abs(dy))}${e.shiftKey && draft.tool === 'hex' ? '（正六边形）' : ''}`);
+    }
+    function finishDraft() {
+      const d = draft; draft = null; drag = null; draftRoot.replaceChildren();
+      if (!d) return;
+      const unit = viewUnit();
+      const s = d.start, c = d.cur, dx = c.x - s.x, dy = c.y - s.y;
+      let created = false;
+      if (d.tool === 'line') {
+        if (Math.hypot(dx, dy) >= 3 * unit) {
+          mutate(() => {
+            const l = makeLayer('line', { points: [{ x: s.x, y: s.y }, { x: c.x, y: c.y }] });
+            l.name = uniqueName('直线', layers); layers.push(l); selectOnly(l.id); created = true;
+          });
+        }
+      } else if (d.tool === 'rect' || d.tool === 'ellipse') {
+        const x = Math.min(s.x, c.x), y = Math.min(s.y, c.y), w = Math.abs(dx), h = Math.abs(dy);
+        if (w >= 2 * unit && h >= 2 * unit) {
+          mutate(() => {
+            let l;
+            if (d.tool === 'rect') l = makeLayer('rect', { x: round2(x), y: round2(y), w: round2(w), h: round2(h), corner: 0 });
+            else l = makeLayer('ellipse', { cx: round2(x + w / 2), cy: round2(y + h / 2), rx: round2(w / 2), ry: round2(h / 2) });
+            l.name = uniqueName(d.tool === 'rect' ? '矩形' : '椭圆', layers); layers.push(l); selectOnly(l.id); created = true;
+          });
+        }
+      } else if (d.tool === 'triangle') {
+        const x = Math.min(s.x, c.x), y = Math.min(s.y, c.y), w = Math.abs(dx), h = Math.abs(dy);
+        if (w >= 2 * unit && h >= 2 * unit) {
+          mutate(() => {
+            const l = makeLayer('poly', { closed: true, points: [{ x: round2(x + w / 2), y: round2(y) }, { x: round2(x + w), y: round2(y + h) }, { x: round2(x), y: round2(y + h) }] });
+            l.name = uniqueName('三角形', layers); layers.push(l); selectOnly(l.id); created = true;
+          });
+        }
+      } else if (d.tool === 'hex') {
+        const x = Math.min(s.x, c.x), y = Math.min(s.y, c.y), w = Math.abs(dx), h = Math.abs(dy);
+        if (w >= 2 * unit && h >= 2 * unit) {
+          mutate(() => {
+            const l = makeLayer('poly', { closed: true, hex: true, points: hexPoints(x, y, w, h).map(q => ({ x: round2(q.x), y: round2(q.y) })) });
+            l.name = uniqueName('六边形', layers); layers.push(l); selectOnly(l.id); created = true;
+          });
+        }
+      }
+      setTool('select');
+      if (created) status('已创建图形 · 可在右侧面板调颜色、粗细、线端，或选中后再按住拖动（Ctrl 保持方向调长度）');
+    }
+
+    /* ================================================================ drawing: poly / pen */
+    function addPolyPoint(p, e) {
+      const unit = viewUnit();
+      if (!draft) draft = { tool: 'poly', pts: [], cur: { x: p.x, y: p.y } };
+      let pt = { x: snapV(p.x), y: snapV(p.y) };
+      if (e.shiftKey && draft.pts.length) pt = constrainAngleFrom(draft.pts[draft.pts.length - 1], p);
+      const first = draft.pts[0];
+      if (draft.pts.length >= 3 && first && Math.hypot(pt.x - first.x, pt.y - first.y) <= 9 * unit) { finishPoly(true); return; }
+      const last = draft.pts[draft.pts.length - 1];
+      if (last && Math.hypot(pt.x - last.x, pt.y - last.y) <= 1.2 * unit) { draft.cur = pt; renderDraft(); return; }
+      draft.pts.push(pt); draft.cur = pt;
+      renderDraft();
+      status(`折线：已 ${draft.pts.length} 个点 · 单击继续 · 双击 / Enter 结束 · 点击起点闭合 · Shift 15° 吸附 · Esc 取消`);
+    }
+    function finishPoly(closed) {
+      const d = draft; draft = null; drag = null; draftRoot.replaceChildren();
+      if (!d || d.tool !== 'poly') { setTool('select'); return; }
+      let pts = d.pts.slice();
+      if (closed && pts.length >= 4) {
+        // a closure click that landed a hair from the first point would leave a zero-length edge and blunt the last corner
+        const f = pts[0], last = pts[pts.length - 1];
+        if (Math.hypot(last.x - f.x, last.y - f.y) < 0.75) pts.pop();
+      }
+      const isClosed = !!closed && pts.length >= 3;
+      if (pts.length < 2) { setTool('select'); toast('折线至少需要两个点'); return; }
+      mutate(() => {
+        const l = makeLayer('poly', { points: pts.map(p => ({ x: p.x, y: p.y })), closed: isClosed });
+        l.name = uniqueName(isClosed ? '多边形' : '折线', layers); layers.push(l); selectOnly(l.id);
+      });
+      setTool('select');
+      status(isClosed ? '已创建闭合多边形 · 可在右侧调整填充 / 描边 / 端点' : '已创建折线 · 可拖拽端点编辑（Ctrl 保持方向调长度）');
+    }
+
+    /* ================================================================ pointer interactions */
+    function releasePointer(e) { if (e && editor.hasPointerCapture && editor.hasPointerCapture(e.pointerId)) editor.releasePointerCapture(e.pointerId); }
+    function buildHandleDrag(h, l, p) {
+      if (h === 'rot') {
+        if (!l.rotation || !(l.pivot && Number.isFinite(l.pivot.x))) l.pivot = layerCenter(l);
+        const pv = { x: l.pivot.x, y: l.pivot.y };
+        return { kind: 'rotate', before: snapshot(), layer: l, center: pv, rot0: l.rotation, a0: Math.atan2(p.y - pv.y, p.x - pv.x), moved: false };
+      }
+      if (h === 'scale') return { kind: 'scale', before: snapshot(), layer: l, orig: clone(l), b: layerBounds(l), moved: false };
+      const d = { kind: 'handle', before: snapshot(), h, moved: false };
+      if (h.startsWith('pt:') && l.hex && l.closed && l.points.length === 6) {
+        const idx = Number(h.slice(3));
+        if (idx >= 0 && idx < 6) d.hex = { layer: l, index: idx, center: l.points.reduce((a, pt) => ({ x: a.x + pt.x / 6, y: a.y + pt.y / 6 }), { x: 0, y: 0 }) };
+      }
+      return d;
+    }
+
+    editor.addEventListener('pointerdown', e => {
+      if (e.button === 1 || (e.button === 0 && spaceDown)) {
+        editor.setPointerCapture(e.pointerId);
+        drag = { kind: 'pan', x: e.clientX, y: e.clientY, view: { x: view.x, y: view.y, w: view.w, h: view.h } };
+        editor.classList.add('panning');
+        e.preventDefault();
+        return;
+      }
+      if (e.button !== 0) return;
+      const p = eventDoc(e);
+      if (tool === 'poly') { addPolyPoint(p, e); e.preventDefault(); return; }
+      if (tool !== 'select') { startDraft(e, p); e.preventDefault(); return; }
+
+      // select mode
+      const hs = e.target.closest ? e.target.closest('[data-h]') : null;
+      const l = selected();
+      const ctrlHeld = e.ctrlKey || e.metaKey;
+      if (hs && l && !l.locked) {
+        editor.setPointerCapture(e.pointerId);
+        const h = hs.getAttribute('data-h');
+        // Ctrl on a handle: a drag constrains it (15° / uniform scale / parallel hexagon);
+        // a Ctrl+click without moving is treated as a multi-select toggle.
+        drag = ctrlHeld ? { kind: 'ctrlHandle', h, layer: l, cx: e.clientX, cy: e.clientY }
+                        : buildHandleDrag(h, l, p);
+        e.preventDefault();
+        return;
+      }
+      const grp = e.target.closest ? e.target.closest('.layer-group') : null;
+      if (grp) {
+        const hit = layers.find(x => x.id === grp.dataset.id);
+        if (!hit) return;
+        if (ctrlHeld) {
+          toggleSelection(hit.id);
+          render();
+          status(selectedIds.length > 1 ? `多选：已选 ${selectedIds.length} 个图层 · 再按住任一已选图层可一起拖动 · Ctrl+C 复制所选 SVG`
+            : selectedId ? `已选中「${hit.name}」· Ctrl+点击其他图层继续多选` : '已取消选择 · Ctrl+A 全选');
+          e.preventDefault();
+          return;
+        }
+        if (!selectedIds.includes(hit.id)) {
+          // 第一次按下只选中，不开始拖动（避免误触拖动）；选中后再按一次才可以拖
+          selectOnly(hit.id);
+          render();
+          status(`已选中「${hit.name}」· 再按住可拖动 · Ctrl+点击多选 · 方向键微调 · Ctrl+方向键翻转`);
+          e.preventDefault();
+          return;
+        }
+        if (hit.locked) { status(`「${hit.name}」已锁定，在图层列表点“锁”解锁后才能拖动`); return; }
+        if (selectedId !== hit.id) { selectedId = hit.id; render(); }
+        const movers = selectedLayers().filter(x => !x.locked);
+        editor.setPointerCapture(e.pointerId);
+        drag = { kind: 'move', before: snapshot(), items: movers.map(x => ({ layer: x, orig: clone(x) })), start: p, moved: false };
+        e.preventDefault();
+        return;
+      }
+      if (selectedIds.length) { selectOnly(null); render(); }
+    });
+
+    function normDeg(rad) {
+      const d = ((rad * 180 / Math.PI) % 360 + 360) % 360;
+      return String(Math.round(d * 10) / 10);
+    }
+    // Ctrl + drag on an endpoint:
+    //   * the edge DIRECTION is held at whatever it was when Ctrl was engaged;
+    //   * dragging along that ray only changes the LENGTH (0° step = keep direction);
+    //   * swinging the pointer to another direction rotates the edge, but only in 15° steps (relative to the held direction).
+    function applyVertex(target, anchor, local, e, drag) {
+      if (e.ctrlKey || e.metaKey) {
+        if (drag && drag.hex) {
+          // 平行六边形：拖动任一顶点时，对顶点绕固定中心镜像 → 三组对边始终平行且等长
+          target.x = snapV(local.x); target.y = snapV(local.y);
+          const opp = drag.hex.layer.points[(drag.hex.index + 3) % 6];
+          if (opp) { opp.x = round2(2 * drag.hex.center.x - target.x); opp.y = round2(2 * drag.hex.center.y - target.y); }
+          status(`平行六边形 · 对顶点绕中心镜像（三组对边保持平行）· X ${target.x} · Y ${target.y}`);
+          return;
+        }
+        const dx = local.x - anchor.x, dy = local.y - anchor.y;
+        const len = Math.hypot(dx, dy);
+        const step = Math.PI / 12;
+        if (drag && !Number.isFinite(drag.ang0)) drag.ang0 = Math.atan2(target.y - anchor.y, target.x - anchor.x);
+        const ang0 = drag && Number.isFinite(drag.ang0) ? drag.ang0 : Math.atan2(dy, dx);
+        let delta = Math.atan2(dy, dx) - ang0;
+        while (delta > Math.PI) delta -= 2 * Math.PI;
+        while (delta < -Math.PI) delta += 2 * Math.PI;
+        const steps = Math.round(delta / step);
+        const ang = ang0 + steps * step;
+        target.x = round2(anchor.x + Math.cos(ang) * len);
+        target.y = round2(anchor.y + Math.sin(ang) * len);
+        const deg = normDeg(ang);
+        if (steps === 0) status(`方向锁定 ${deg}° · 仅调长度 ${round2(len)}（继续转开指针则以 15° 步进旋转）`);
+        else status(`15° 步进旋转 ${steps > 0 ? '+' : ''}${steps * 15}° · 方向 ${deg}° · 长度 ${round2(len)}`);
+      } else {
+        if (drag) drag.ang0 = null;
+        target.x = snapV(local.x); target.y = snapV(local.y);
+        status(`端点 X ${target.x} · Y ${target.y}（按住 Ctrl 保持方向只调长度）`);
+      }
+    }
+
+    editor.addEventListener('pointermove', e => {
+      const p = eventDoc(e);
+      $('coordinate').textContent = `X ${p.x.toFixed(1)} / Y ${p.y.toFixed(1)}`;
+      if (drag && drag.kind === 'ctrlHandle') {
+        if (Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 3) return;
+        drag = buildHandleDrag(drag.h, drag.layer, p);
+      }
+
+      if (drag && drag.kind === 'pan') {
+        const unit = viewUnit();
+        view.x = drag.view.x - (e.clientX - drag.x) * unit;
+        view.y = drag.view.y - (e.clientY - drag.y) * unit;
+        applyView();
+        return;
+      }
+      if (draft) {
+        if (draft.tool === 'poly') {
+          let cur = { x: snapV(p.x), y: snapV(p.y) };
+          if (e.shiftKey && draft.pts.length) cur = constrainAngleFrom(draft.pts[draft.pts.length - 1], p);
+          draft.cur = cur;
+          renderDraft();
+          return;
+        }
+        if (drag && drag.kind === 'draft') { updateDraftDrag(p, e); renderDraft(); }
+        return;
+      }
+      if (!drag) return;
+      const l = selected();
+
+      if (drag.kind === 'move') {
+        if (!drag.items || !drag.items.some(it => layers.includes(it.layer))) return;
+        let dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+        if (snapOn() && (dx || dy)) { dx = snapV(dx); dy = snapV(dy); }
+        if (!drag.moved && !dx && !dy) return;
+        for (const it of drag.items) { copyGeom(it.layer, it.orig); translateLayer(it.layer, dx, dy); }
+        drag.moved = true;
+        renderCanvas();
+        status(`位移 ${round2(dx)}, ${round2(dy)}${drag.items.length > 1 ? ` · 同时移动 ${drag.items.length} 个图层` : ''}`);
+        return;
+      }
+      if (!l) return;
+
+      if (drag.kind === 'rotate') {
+        const c = drag.center;
+        const a = Math.atan2(p.y - c.y, p.x - c.x);
+        let rot = drag.rot0 + (a - drag.a0) * 180 / Math.PI;
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (ctrl) rot = Math.round(rot / 15) * 15;
+        rot = ((rot % 360) + 360) % 360; if (rot > 180) rot -= 360;
+        drag.layer.rotation = round2(rot);
+        drag.moved = true;
+        renderCanvas();
+        status(`旋转 ${drag.layer.rotation}°${ctrl ? ' · 15° 步进吸附' : ' · 按住 Ctrl 以 15° 步进'}`);
+        return;
+      }
+      if (drag.kind === 'scale') {
+        const sc = drag, lb = sc.b, orig = sc.orig;
+        const ob = layerBounds(orig);
+        // always map the pointer through the ORIGINAL pivot, otherwise a rotated layer would chase its own moving pivot
+        const local = orig.rotation ? rotPt(p, getPivot(orig), -orig.rotation) : p;
+        let sx = lb.w > 1e-6 ? (local.x - lb.x) / lb.w : 1;
+        let sy = lb.h > 1e-6 ? (local.y - lb.y) / lb.h : 1;
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (ctrl) { const u = Math.max(sx, sy, 0.02); sx = u; sy = u; }
+        sx = Math.max(0.02, sx); sy = Math.max(0.02, sy);
+        scaleLayerFrom(sc.layer, sc.orig, lb, sx, sy);
+        sc.moved = true;
+        renderCanvas();
+        status(`缩放 ${round2(ob.w * sx)} × ${round2(ob.h * sy)} · ${Math.round(sx * 100)}% × ${Math.round(sy * 100)}%${ctrl ? ' · Ctrl 等比缩放' : ' · 按住 Ctrl 等比缩放'}`);
+        return;
+      }
+      if (drag.kind === 'handle') {
+        const local = docToLocal(p, l);
+        const parts = drag.h.split(':');
+        const kind = parts[0];
+        if (kind === 'pt' || kind === 'cp') {
+          let target, anchor;
+          if (kind === 'pt') {
+            const i = Number(parts[1]);
+            target = l.points[i];
+            if (l.type === 'line') anchor = l.points[1 - i];
+            else { const n = l.points.length; const ai = i > 0 ? i - 1 : (l.closed ? n - 1 : Math.min(1, n - 1)); anchor = l.points[ai]; }
+          } else {
+            const ci = Number(parts[1]), i = Number(parts[2]);
+            const c = l.contours[ci]; target = c.points[i];
+            const n = c.points.length; const ai = i > 0 ? i - 1 : (c.closed ? n - 1 : Math.min(1, n - 1)); anchor = c.points[ai];
+          }
+          if (target && anchor) applyVertex(target, anchor, local, e, drag);
+        } else if (kind === 'rc') {
+          const k = Number(parts[1]);
+          const fx = (k === 0 || k === 3) ? l.x + l.w : l.x;
+          const fy = (k === 0 || k === 1) ? l.y + l.h : l.y;
+          const nx = snapV(local.x), ny = snapV(local.y);
+          const minS = Math.max(0.5, snapStep() * 0.5);
+          if (nx < fx) { l.x = round2(Math.min(nx, fx - minS)); l.w = round2(fx - l.x); }
+          else { l.x = round2(fx); l.w = round2(Math.max(minS, nx - fx)); }
+          if (ny < fy) { l.y = round2(Math.min(ny, fy - minS)); l.h = round2(fy - l.y); }
+          else { l.y = round2(fy); l.h = round2(Math.max(minS, ny - fy)); }
+          l.corner = Math.min(l.corner || 0, Math.min(l.w, l.h) / 2);
+        } else if (kind === 'ci') {
+          if (parts[1] === '0') { l.cx = snapV(local.x); l.cy = snapV(local.y); }
+          else l.r = Math.max(0.5, snapV(Math.hypot(local.x - l.cx, local.y - l.cy)));
+        } else if (kind === 'el') {
+          if (parts[1] === '0') { l.cx = snapV(local.x); l.cy = snapV(local.y); }
+          else if (parts[1] === '1') l.rx = Math.max(0.5, snapV(Math.abs(local.x - l.cx)));
+          else l.ry = Math.max(0.5, snapV(Math.abs(local.y - l.cy)));
+        }
+        drag.moved = true;
+        renderCanvas();
+      }
+    });
+
+    function endPointer(e) {
+      if (drag && drag.kind === 'pan') { editor.classList.remove('panning'); drag = null; releasePointer(e); return; }
+      if (draft && drag && drag.kind === 'draft') { releasePointer(e); finishDraft(); return; }
+      if (drag && drag.kind === 'ctrlHandle') {
+        const d = drag; drag = null; releasePointer(e);
+        toggleSelection(d.layer.id); render();
+        status(selectedIds.length > 1 ? `多选：已选 ${selectedIds.length} 个图层 · 再按住任一已选图层可一起拖动 · Ctrl+C 复制所选 SVG`
+          : selectedId ? `已选中「${selected().name}」· Ctrl+点击其他图层继续多选` : '已取消选择 · Ctrl+A 全选');
+        return;
+      }
+      if (!drag) return;
+      const d = drag; drag = null;
+      releasePointer(e);
+      if (d.kind === 'move' || d.kind === 'handle' || d.kind === 'rotate' || d.kind === 'scale') {
+        if (d.moved) { record(d.before); render(); }
+        else { render(); }
+      }
+    }
+    editor.addEventListener('pointerup', endPointer);
+    editor.addEventListener('pointercancel', endPointer);
+    editor.addEventListener('dblclick', e => {
+      if (tool === 'poly' && draft) { finishPoly(false); e.preventDefault(); }
+    });
+
+    canvasWrap.addEventListener('wheel', e => {
+      e.preventDefault();
+      zoomAt(e.clientX, e.clientY, clamp(Math.exp(-e.deltaY * 0.0015), 0.5, 2));
+    }, { passive: false });
+
+    /* ================================================================ layer list / panel events */
+    function renameLayer(id) {
+      const l = layers.find(x => x.id === id);
+      if (!l) return;
+      const v = prompt('图层名称', l.name);
+      if (v === null) return;
+      const nm = v.trim().slice(0, 60);
+      if (!nm || nm === l.name) return;
+      mutate(() => { l.name = uniqueName(nm, layers.filter(x => x !== l)); });
+    }
+    $('layerList').addEventListener('click', e => {
+      const row = e.target.closest('.layer-row');
+      if (!row) return;
+      const id = row.dataset.id;
+      const action = e.target.dataset.action;
+      if (action) {
+        const l = layers.find(x => x.id === id);
+        if (!l) return;
+        mutate(() => { if (action === 'visibility') l.visible = !l.visible; else l.locked = !l.locked; });
+        return;
+      }
+      if (e.detail >= 2 && e.target.closest('.layer-name') && !(e.ctrlKey || e.metaKey)) { renameLayer(id); return; }
+      if (e.ctrlKey || e.metaKey) { selectLayerFromList(id, true); return; }
+      if (selectedId !== id || selectedIds.length > 1) selectLayerFromList(id);
+    });
+
+    // Lightweight selection from the layer list: updates highlight + canvas + inspector WITHOUT
+    // rebuilding the list DOM, so the row under the pointer survives click / double-click / drag.
+    function updateListSelection() {
+      [...$('layerList').querySelectorAll('.layer-row')].forEach(r => {
+        const on = selectedIds.includes(r.dataset.id);
+        r.classList.toggle('selected', on);
+        r.classList.toggle('primary', on && selectedIds.length > 1 && r.dataset.id === selectedId);
+      });
+    }
+    function selectLayerFromList(id, add = false) {
+      if (add) toggleSelection(id);
+      else {
+        if (selectedId === id && selectedIds.length === 1) return;
+        selectOnly(id);
+      }
+      updateListSelection();
+      renderCanvas();
+      renderInspector();
+      persist();
+      if (add) status(selectedIds.length > 1 ? `多选：已选 ${selectedIds.length} 个图层（Ctrl+点击继续增减 · Ctrl+C 复制所选 SVG）`
+        : selectedId ? `已选中「${selected().name}」` : '已取消选择 · Ctrl+A 全选');
+    }
+
+    /* ---- layer list drag-to-reorder: first press selects, second press (already selected) drags;
+            rows between the start slot and the hovered slot slide aside automatically. ---- */
+    let layerDrag = null;
+
+    function onLayerDragMove(e) {
+      const d = layerDrag;
+      if (!d || e.pointerId !== d.pid) return;
+      const dx = e.clientX - d.startX, dy0 = e.clientY - d.startY;
+      if (!d.active) {
+        if (Math.hypot(dx, dy0) < 5) return;
+        d.active = true;
+        $('layerList').classList.add('reordering');
+        d.row.classList.add('dragging');
+        try { d.row.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      e.preventDefault();
+      const listEl = $('layerList');
+      const edge = 28;
+      if (e.clientY < d.listTop + edge) listEl.scrollTop -= Math.ceil((d.listTop + edge - e.clientY) / 3);
+      else if (e.clientY > d.listBottom - edge) listEl.scrollTop += Math.ceil((e.clientY - (d.listBottom - edge)) / 3);
+      const scrollDelta = listEl.scrollTop - d.scroll0;
+      const travel = clamp(dy0 + scrollDelta, -d.idx * d.pitch, (d.rows.length - 1 - d.idx) * d.pitch);
+      d.row.style.transform = `translateY(${travel}px)`;
+      const center = d.rects[d.idx].top + d.rects[d.idx].height / 2 + travel - scrollDelta;
+      let target = d.idx, best = Infinity;
+      for (let j = 0; j < d.rects.length; j++) {
+        const dist = Math.abs(center - (d.rects[j].top + d.rects[j].height / 2 - scrollDelta));
+        if (dist < best) { best = dist; target = j; }
+      }
+      d.target = target;
+      for (let j = 0; j < d.rows.length; j++) {
+        if (j === d.idx) continue;
+        let shift = 0;
+        if (d.idx < target && j > d.idx && j <= target) shift = -d.pitch;
+        else if (d.idx > target && j >= target && j < d.idx) shift = d.pitch;
+        d.rows[j].style.transform = shift ? `translateY(${shift}px)` : 'translateY(0px)';
+      }
+      const nm = d.row.querySelector('.layer-name');
+      status(`拖动图层「${nm ? nm.textContent : ''}」→ 第 ${target + 1} 层（其他图层自动避让 · 松开放置 · Esc 取消）`);
+    }
+
+    function onLayerDragEnd(e) {
+      if (!layerDrag || (e && e.pointerId !== undefined && e.pointerId !== layerDrag.pid)) return;
+      finishLayerDrag(true);
+    }
+    function onLayerDragCancel(e) {
+      if (!layerDrag || (e && e.pointerId !== undefined && e.pointerId !== layerDrag.pid)) return;
+      finishLayerDrag(false);
+    }
+    function finishLayerDrag(commit) {
+      const d = layerDrag;
+      if (!d) return;
+      layerDrag = null;
+      window.removeEventListener('pointermove', onLayerDragMove);
+      window.removeEventListener('pointerup', onLayerDragEnd);
+      window.removeEventListener('pointercancel', onLayerDragCancel);
+      try { if (d.row.hasPointerCapture && d.row.hasPointerCapture(d.pid)) d.row.releasePointerCapture(d.pid); } catch (_) {}
+      $('layerList').classList.remove('reordering');
+      d.row.classList.remove('dragging');
+      d.rows.forEach(el => { el.style.transform = ''; });
+      if (!d.active) return;
+      if (commit && d.target !== d.orig) {
+        const before = snapshot();
+        const visual = layers.slice().reverse();
+        const [moved] = visual.splice(d.orig, 1);
+        visual.splice(d.target, 0, moved);
+        layers = visual.reverse();
+        selectOnly(moved.id);
+        record(before);
+        render();
+        toast(`已调整层次：${moved.name} → 第 ${d.target + 1} 层`);
+        status(`图层层次已调整：「${moved.name}」移动到第 ${d.target + 1} 层（顶层为第 1 层）`);
+      } else {
+        renderLayers();
+        status(commit && d.target === d.orig ? '层次未变化' : '已取消拖动图层');
+      }
+    }
+
+    $('layerList').addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      const row = e.target.closest('.layer-row');
+      if (!row) return;
+      if (e.target.closest('[data-action]')) return;      // 显/隐、开/锁 按钮不参与拖动
+      if (e.ctrlKey || e.metaKey) return;                 // Ctrl+点击：交给 click 做多选，不进入拖动
+      if (!(selectedIds.length === 1 && selectedId === row.dataset.id)) { selectLayerFromList(row.dataset.id); return; }  // 第一次按下只选中，不进入拖动
+      const listEl = $('layerList');
+      const rows = [...listEl.querySelectorAll('.layer-row')];
+      const idx = rows.indexOf(row);
+      if (idx < 0) return;
+      const rects = rows.map(el => el.getBoundingClientRect());
+      const lr = listEl.getBoundingClientRect();
+      layerDrag = {
+        row, rows, rects, idx, orig: idx, target: idx, active: false, pid: e.pointerId,
+        startX: e.clientX, startY: e.clientY, scroll0: listEl.scrollTop,
+        listTop: lr.top, listBottom: lr.bottom,
+        pitch: rows.length > 1 ? (rects[1].top - rects[0].top) : (rects[0].height + 3)
+      };
+      window.addEventListener('pointermove', onLayerDragMove);
+      window.addEventListener('pointerup', onLayerDragEnd);
+      window.addEventListener('pointercancel', onLayerDragCancel);
+    });
+
+    function applyPropInput(el, l) {
+      const prop = el.dataset.prop;
+      if (!prop) return;
+      if (prop === 'rotation') { setLayerRotation(l, Number(el.value) || 0); return; }
+      if (prop === 'mask') {
+        l.mask = el.checked;
+        if (l.mask) l.maskCount = clamp(Math.round(l.maskCount || 1), 1, Math.max(1, layers.indexOf(l)));
+        return;
+      }
+      if (prop === 'maskCount') { l.maskCount = clamp(Math.round(Number(el.value)) || 1, 1, Math.max(1, layers.indexOf(l))); return; }
+      if (el.type === 'checkbox') l[prop] = el.checked;
+      else if (['rotation', 'strokeWidth', 'opacity', 'x', 'y', 'w', 'h', 'corner', 'cx', 'cy', 'r', 'rx', 'ry'].includes(prop)) l[prop] = Number(el.value) || 0;
+      else l[prop] = el.value;
+      if (prop === 'strokeWidth') l.strokeWidth = Math.max(0.1, l.strokeWidth);
+      if (prop === 'w' || prop === 'h') l[prop] = Math.max(0.5, l[prop]);
+      if (prop === 'r' || prop === 'rx' || prop === 'ry') l[prop] = Math.max(0.5, l[prop]);
+      if (prop === 'corner') l.corner = clamp(l.corner, 0, Math.min(l.w, l.h) / 2);
+      if (prop === 'opacity') l.opacity = clamp(l.opacity, 0, 1);
+      if (prop === 'name') l.name = uniqueName(l.name.trim() || '未命名图层', layers.filter(x => x !== l));
+    }
+
+    $('inspectorBody').addEventListener('input', e => {
+      const el = e.target, l = selected();
+      if (!l || l.locked) return;
+      const prop = el.dataset.prop;
+      if (!prop) return;
+      if (el.type === 'color' || el.type === 'range') {
+        if (liveBefore === null) liveBefore = snapshot();
+        const v = el.type === 'range' ? Number(el.value) : el.value;
+        if (prop === 'maskCount') {
+          l.maskCount = clamp(Math.round(v) || 1, 1, Math.max(1, layers.indexOf(l)));
+          const mv = $('maskCountValue'), mh = $('maskHint');
+          if (mv) mv.textContent = l.maskCount;
+          if (mh) {
+            const below = layers.indexOf(l), eff = below ? Math.min(l.maskCount, below) : 0;
+            mh.textContent = below ? `遮挡紧邻下方第 1 ~ ${eff} 层；被遮区域透明，透出画布背景与网格，上方图层不受影响。` : '它下方没有图层：上移遮罩，或把要遮挡的图层移到它下面。';
+          }
+          renderCanvas();
+          persist();
+          return;
+        }
+        l[prop] = prop === 'opacity' ? clamp(v, 0, 1) : prop === 'strokeWidth' ? Math.max(0.1, v) : v;
+        if (prop === 'opacity' && $('opacityValue')) $('opacityValue').textContent = Math.round(l.opacity * 100) + '%';
+        renderCanvas();
+        persist();
+      }
+    });
+    $('inspectorBody').addEventListener('change', e => {
+      const el = e.target, l = selected();
+      if (!l || l.locked) return;
+      // point coordinates
+      if (el.dataset.pt !== undefined) {
+        const i = Number(el.dataset.pt), axis = el.dataset.axis, v = Number(el.value);
+        if (!Number.isFinite(v) || !l.points || !l.points[i]) { render(); return; }
+        mutate(() => { l.points[i][axis] = round2(v); });
+        return;
+      }
+      if (el.dataset.cp !== undefined) {
+        const [ci, i] = el.dataset.cp.split(':').map(Number), axis = el.dataset.axis, v = Number(el.value);
+        const c = l.contours && l.contours[ci];
+        if (!Number.isFinite(v) || !c || !c.points[i]) { render(); return; }
+        mutate(() => { c.points[i][axis] = round2(v); });
+        return;
+      }
+      const prop = el.dataset.prop;
+      if (!prop) return;
+      if (el.type === 'color' || el.type === 'range') {
+        if (liveBefore !== null) {
+          const before = liveBefore; liveBefore = null;
+          const v = el.type === 'range' ? Number(el.value) : el.value;
+          if (prop === 'maskCount') l.maskCount = clamp(Math.round(v) || 1, 1, Math.max(1, layers.indexOf(l)));
+          else l[prop] = prop === 'opacity' ? clamp(v, 0, 1) : prop === 'strokeWidth' ? Math.max(0.1, v) : v;
+          record(before); render();
+        } else {
+          mutate(() => applyPropInput(el, l));
+        }
+        return;
+      }
+      mutate(() => applyPropInput(el, l));
+    });
+    $('inspectorBody').addEventListener('click', e => {
+      const btn = e.target.closest('[data-cap]');
+      if (!btn) return;
+      const l = selected();
+      if (!l || l.locked) return;
+      const v = btn.dataset.cap;
+      if (l.cap === v) return;
+      mutate(() => { l.cap = v; });
+    });
+
+    /* ================================================================ layer operations */
+    function duplicateSelected() {
+      const l = selected();
+      if (!l) return;
+      mutate(() => {
+        const copy = clone(l);
+        copy.id = uid(); copy.locked = false;
+        const baseName = l.name.replace(/ 副本(?: \d+)?$/, '');
+        copy.name = uniqueName(baseName + ' 副本', layers);
+        const off = Math.max(1, Math.round(Math.min(doc.W, doc.H) / 80));
+        translateLayer(copy, off, off);
+        layers.splice(layers.indexOf(l) + 1, 0, copy);
+        selectOnly(copy.id);
+      }, '已复制图层');
+    }
+    function deleteSelected() {
+      const targets = selectedLayers();
+      if (!targets.length) return;
+      mutate(() => {
+        const ids = new Set(targets.map(l => l.id));
+        const firstIdx = Math.min(...targets.map(l => layers.indexOf(l)));
+        layers = layers.filter(l => !ids.has(l.id));
+        const next = layers[Math.min(firstIdx, layers.length - 1)] || null;
+        selectOnly(next ? next.id : null);
+      }, targets.length > 1 ? `已删除 ${targets.length} 个图层` : '已删除图层');
+    }
+    function moveSelectedTo(where) {
+      const l = selected();
+      if (!l) return;
+      const idx = layers.indexOf(l);
+      let next = idx;
+      if (where === 'up') next = Math.min(layers.length - 1, idx + 1);
+      else if (where === 'down') next = Math.max(0, idx - 1);
+      else if (where === 'top') next = layers.length - 1;
+      else if (where === 'bottom') next = 0;
+      if (next === idx) return;
+      mutate(() => { layers.splice(idx, 1); layers.splice(next, 0, l); });
+    }
+    $('duplicateBtn').addEventListener('click', duplicateSelected);
+    $('deleteBtn').addEventListener('click', deleteSelected);
+    $('moveUpBtn').addEventListener('click', () => moveSelectedTo('up'));
+    $('moveDownBtn').addEventListener('click', () => moveSelectedTo('down'));
+    $('moveTopBtn').addEventListener('click', () => moveSelectedTo('top'));
+    $('moveBottomBtn').addEventListener('click', () => moveSelectedTo('bottom'));
+    $('undoBtn').addEventListener('click', undo);
+    $('redoBtn').addEventListener('click', redo);
+
+    /* ================================================================ tool rail / doc controls */
+    $('toolRail').addEventListener('click', e => {
+      const btn = e.target.closest('.tool-btn[data-tool]');
+      if (btn) setTool(btn.dataset.tool);
+    });
+    function onDocSizeChange() {
+      const w = clamp(parseFloat($('docW').value) || doc.W, 16, 16384);
+      const h = clamp(parseFloat($('docH').value) || doc.H, 16, 16384);
+      if (round2(w) === round2(doc.W) && round2(h) === round2(doc.H)) { syncDocUI(); return; }
+      mutate(() => { doc.W = round2(w); doc.H = round2(h); });
+      fitView();
+      status(`画布尺寸 ${doc.W} × ${doc.H}`);
+    }
+    $('docW').addEventListener('change', onDocSizeChange);
+    $('docH').addEventListener('change', onDocSizeChange);
+    $('bgSelect').addEventListener('change', e => {
+      let v = e.target.value;
+      if (v === 'custom') v = $('bgColor').value;
+      mutate(() => { doc.bg = v; });
+    });
+    $('bgColor').addEventListener('input', e => {
+      if (liveBefore === null) liveBefore = snapshot();
+      doc.bg = e.target.value;
+      const preset = ['#0d1315', '#f4f1e8', 'transparent'].includes(doc.bg) ? doc.bg : 'custom';
+      $('bgSelect').value = preset;
+      $('artboardBg').setAttribute('fill', doc.bg === 'transparent' ? 'url(#patChecker)' : doc.bg);
+      renderCanvas();
+      persist();
+    });
+    $('bgColor').addEventListener('change', e => {
+      doc.bg = e.target.value;
+      if (liveBefore !== null) { const before = liveBefore; liveBefore = null; record(before); render(); }
+      else mutate(() => { doc.bg = e.target.value; });
+    });
+    $('zoomIn').addEventListener('click', () => zoomBy(1.25));
+    $('zoomOut').addEventListener('click', () => zoomBy(0.8));
+    $('zoomFit').addEventListener('click', () => fitView());
+    $('gridToggle').addEventListener('change', e => {
+      $('gridLayer').style.display = e.target.checked ? '' : 'none';
+      renderCanvas();
+    });
+
+    /* ================================================================ sample / clear */
+    function sampleDoc() {
+      doc = { W: 1024, H: 1024, bg: '#0d1315' };
+      layers = []; selectOnly(null);
+      const push = (type, patch) => {
+        const l = makeLayer(type, patch);
+        l.name = uniqueName(patch.name || TYPE_LABEL[type], layers);
+        layers.push(l);
+        return l;
+      };
+      push('circle', { name: '外环', cx: 512, cy: 512, r: 358, stroke: '#c2a66b', strokeWidth: 16, cap: 'butt' });
+      push('circle', { name: '内环 · 虚线', cx: 512, cy: 512, r: 298, stroke: '#83b399', strokeWidth: 6, dash: '18 12', cap: 'round' });
+      const tri = push('poly', { name: '核心三角', closed: true, points: [{ x: 512, y: 286 }, { x: 708, y: 674 }, { x: 316, y: 674 }], stroke: '#83b399', strokeWidth: 14, join: 'round', fillEnabled: true, fill: '#152428' });
+      push('line', { name: '横轴线', points: [{ x: 112, y: 512 }, { x: 912, y: 512 }], stroke: '#ead18c', strokeWidth: 10, cap: 'butt' });
+      push('circle', { name: '核心点', cx: 512, cy: 512, r: 46, fillEnabled: true, fill: '#c2a66b', strokeEnabled: false });
+      push('poly', { name: '蚀刻折线', closed: false, points: [{ x: 352, y: 748 }, { x: 420, y: 696 }, { x: 488, y: 748 }, { x: 556, y: 696 }, { x: 624, y: 748 }, { x: 692, y: 696 }], stroke: '#83b399', strokeWidth: 12, cap: 'round', join: 'round' });
+      selectOnly(tri.id);
+    }
+    $('sampleBtn').addEventListener('click', () => {
+      const before = snapshot();
+      sampleDoc();
+      drag = null; draft = null; draftRoot.replaceChildren();
+      selectOnly(layers[2] ? layers[2].id : (layers[0] ? layers[0].id : null));
+      record(before);
+      render();
+      fitView();
+      toast('已载入示例图形');
+    });
+    $('clearBtn').addEventListener('click', () => {
+      if (!layers.length) { toast('画布已经是空的'); return; }
+      mutate(() => { layers = []; selectOnly(null); }, '已清空图层（可 Ctrl+Z 撤销）');
+    });
+
+    /* ================================================================ SVG export */
+    function exportStyle(l) {
+      const parts = [`fill="${l.fillEnabled ? l.fill : 'none'}"`];
+      if (l.fillEnabled && l.type === 'path') parts.push(`fill-rule="${l.fillRule}"`);
+      if (l.strokeEnabled) {
+        parts.push(`stroke="${l.stroke}"`, `stroke-width="${round2(l.strokeWidth)}"`, `stroke-linecap="${l.cap}"`, `stroke-linejoin="${l.join}"`);
+        if (l.join === 'miter') parts.push('stroke-miterlimit="20"');
+        if (l.dash) parts.push(`stroke-dasharray="${esc(l.dash)}"`);
+      } else parts.push('stroke="none"');
+      if (l.opacity < 1) parts.push(`opacity="${round2(l.opacity)}"`);
+      return parts.join(' ');
+    }
+    function layerToSvg(l, extraAttrs = '') {
+      let geom = '';
+      if (l.type === 'line') {
+        const a = l.points[0], b = l.points[1];
+        geom = `<line x1="${round2(a.x)}" y1="${round2(a.y)}" x2="${round2(b.x)}" y2="${round2(b.y)}"`;
+      } else if (l.type === 'poly') {
+        geom = `<${l.closed ? 'polygon' : 'polyline'} points="${ptsStr(l.points)}"`;
+      } else if (l.type === 'rect') {
+        geom = `<rect x="${round2(l.x)}" y="${round2(l.y)}" width="${round2(l.w)}" height="${round2(l.h)}"` + (l.corner > 0 ? ` rx="${round2(Math.min(l.corner, l.w / 2, l.h / 2))}"` : '');
+      } else if (l.type === 'circle') {
+        geom = `<circle cx="${round2(l.cx)}" cy="${round2(l.cy)}" r="${round2(l.r)}"`;
+      } else if (l.type === 'ellipse') {
+        geom = `<ellipse cx="${round2(l.cx)}" cy="${round2(l.cy)}" rx="${round2(l.rx)}" ry="${round2(l.ry)}"`;
+      } else if (l.type === 'path') {
+        geom = `<path d="${pathD(l)}"`;
+      }
+      const attrs = [`id="${esc(l.id)}"`, `data-name="${esc(l.name)}"`];
+      if (l.type === 'poly' && l.hex && l.closed) attrs.push('data-wb-shape="hex"');
+      if (l.rotation) { const pv = getPivot(l); attrs.push(`transform="rotate(${round2(l.rotation)} ${round2(pv.x)} ${round2(pv.y)})"`); }
+      if (extraAttrs) attrs.push(extraAttrs);
+      return `  ${geom} ${attrs.join(' ')} ${exportStyle(l)}/>`;
+    }
+    function maskSilhouetteMarkup(l) {
+      let g = '';
+      let tr = '';
+      if (l.rotation) { const pv = getPivot(l); tr = ` transform="rotate(${round2(l.rotation)} ${round2(pv.x)} ${round2(pv.y)})"`; }
+      if (l.type === 'line') g = `<line x1="${round2(l.points[0].x)}" y1="${round2(l.points[0].y)}" x2="${round2(l.points[1].x)}" y2="${round2(l.points[1].y)}" fill="none" stroke="#000000" stroke-width="${round2(Math.max(1, l.strokeWidth || 1))}" stroke-linecap="${l.cap || 'butt'}"/>`;
+      else if (l.type === 'poly') g = `<polygon points="${ptsStr(l.points)}" fill="#000000"/>`;
+      else if (l.type === 'rect') g = `<rect x="${round2(l.x)}" y="${round2(l.y)}" width="${round2(l.w)}" height="${round2(l.h)}"${l.corner > 0 ? ` rx="${round2(Math.min(l.corner, l.w / 2, l.h / 2))}"` : ''} fill="#000000"/>`;
+      else if (l.type === 'circle') g = `<circle cx="${round2(l.cx)}" cy="${round2(l.cy)}" r="${round2(l.r)}" fill="#000000"/>`;
+      else if (l.type === 'ellipse') g = `<ellipse cx="${round2(l.cx)}" cy="${round2(l.cy)}" rx="${round2(l.rx)}" ry="${round2(l.ry)}" fill="#000000"/>`;
+      else if (l.type === 'path') g = `<path d="${pathD(l)}" fill="#000000" fill-rule="${l.fillRule || 'evenodd'}"/>`;
+      return g ? `<g${tr}>${g}</g>` : '';
+    }
+    function svgMarkup() {
+      const W = round2(doc.W), H = round2(doc.H);
+      const cover = maskCoverMap();
+      const out = [`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`];
+      if (doc.bg && doc.bg !== 'transparent') out.push(`  <rect data-wb-bg="true" width="${W}" height="${H}" fill="${doc.bg}"/>`);
+      const defs = [];
+      for (const [tid, masks] of cover) {
+        defs.push(`    <mask id="wbm-${esc(tid)}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>${masks.map(maskSilhouetteMarkup).join('')}</mask>`);
+      }
+      if (defs.length) { out.push('  <defs>'); out.push(...defs); out.push('  </defs>'); }
+      for (const l of layers) {
+        if (!l.visible) continue;
+        if (l.mask) {
+          // mask layers are not painted: exported hidden + tagged so the workbench can re-import them
+          out.push(layerToSvg(l, ` data-wb-mask="${Math.min(Math.max(1, Math.round(l.maskCount || 1)), 999)}" display="none"`));
+          continue;
+        }
+        if (cover.has(l.id)) { out.push(`  <g mask="url(#wbm-${esc(l.id)})">`); out.push(layerToSvg(l)); out.push('  </g>'); }
+        else out.push(layerToSvg(l));
+      }
+      out.push('</svg>');
+      return out.join('\n');
+    }
+    function download(content, name, type) {
+      const url = URL.createObjectURL(new Blob([content], { type }));
+      const a = document.createElement('a');
+      a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+    }
+    $('exportSvgBtn').addEventListener('click', () => { download(svgMarkup(), 'svg-workbench.svg', 'image/svg+xml'); toast('SVG 已导出'); });
+    function selectedSvgMarkup() {
+      // nothing selected or everything selected -> whole document; otherwise only the selected layers
+      if (!selectedIds.length || selectedIds.length === layers.length) return svgMarkup();
+      const set = new Set(selectedIds);
+      const out = [];
+      for (const l of layers) {
+        if (!set.has(l.id)) continue;
+        if (l.mask) out.push(layerToSvg(l, ` data-wb-mask="${Math.min(Math.max(1, Math.round(l.maskCount || 1)), 999)}" display="none"`));
+        else out.push(layerToSvg(l));
+      }
+      return out.join('\n');
+    }
+    async function copyText(text, okMsg) {
+      try { await navigator.clipboard.writeText(text); toast(okMsg); status(okMsg); }
+      catch (_) {
+        const area = document.createElement('textarea');
+        area.value = text; area.style.position = 'fixed'; area.style.opacity = '0';
+        document.body.append(area); area.select();
+        try { document.execCommand('copy'); toast(okMsg); status(okMsg); } catch (__) { toast('复制失败，请使用"下载 SVG"'); }
+        area.remove();
+      }
+    }
+    function copySelectionSvg() {
+      const all = !selectedIds.length || selectedIds.length === layers.length;
+      const msg = all ? '已复制全部 SVG 代码到剪贴板' : `已复制 ${selectedIds.length} 个图层的 SVG 代码到剪贴板`;
+      copyText(selectedSvgMarkup(), msg);
+    }
+    $('copySvgBtn').addEventListener('click', () => copyText(svgMarkup(), 'SVG 代码已复制到剪贴板'));
+
+    /* ================================================================ SVG import */
+    const SVG_DEFAULTS = { fill: '#000000', stroke: 'none', 'stroke-width': '1', 'stroke-linecap': 'butt', 'stroke-linejoin': 'miter', 'stroke-dasharray': '', 'fill-rule': 'nonzero', color: null, _op: 1, _hidden: false };
+    const PRESENT_KEYS = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'fill-rule', 'color'];
+    const SKIP_SILENT = new Set(['defs', 'clippath', 'mask', 'pattern', 'marker', 'symbol', 'title', 'desc', 'metadata', 'style', 'script', 'filter', 'lineargradient', 'radialgradient', 'stop', 'animate', 'animatetransform', 'animatemotion', 'set']);
+    const SKIP_WARN = new Set(['use', 'text', 'tspan', 'textpath', 'image', 'foreignobject', 'switch']);
+
+    function parseInlineStyle(str) {
+      const out = {};
+      if (!str) return out;
+      for (const part of String(str).split(';')) {
+        const i = part.indexOf(':');
+        if (i < 0) continue;
+        const k = part.slice(0, i).trim().toLowerCase();
+        const v = part.slice(i + 1).trim();
+        if (k && v) out[k] = v;
+      }
+      return out;
+    }
+    function readState(el, parent) {
+      const st = Object.assign({}, parent);
+      const style = parseInlineStyle(el.getAttribute('style'));
+      for (const k of PRESENT_KEYS) {
+        if (el.hasAttribute(k)) st[k] = el.getAttribute(k).trim();
+        if (style[k] !== undefined) st[k] = String(style[k]).trim();
+      }
+      let op = 1;
+      if (el.hasAttribute('opacity')) { const v = parseFloat(el.getAttribute('opacity')); if (Number.isFinite(v)) op = v; }
+      if (style.opacity !== undefined) { const v = parseFloat(style.opacity); if (Number.isFinite(v)) op = v; }
+      const disp = (style.display !== undefined ? style.display : (el.getAttribute('display') || '')).toLowerCase();
+      const vis = (style.visibility !== undefined ? style.visibility : (el.getAttribute('visibility') || '')).toLowerCase();
+      st._op = clamp(op, 0, 1);
+      st._hidden = !!parent._hidden || disp === 'none' || vis === 'hidden';
+      return st;
+    }
+    function resolveCurrentColor(v, st) {
+      if (v == null) return v;
+      v = String(v).trim();
+      if (v.toLowerCase() === 'currentcolor') {
+        let c = st.color;
+        if (!c || c.toLowerCase() === 'currentcolor') c = '#000000';
+        return c;
+      }
+      return v;
+    }
+    function mulM(m1, m2) {
+      return [
+        m1[0] * m2[0] + m1[2] * m2[1], m1[1] * m2[0] + m1[3] * m2[1],
+        m1[0] * m2[2] + m1[2] * m2[3], m1[1] * m2[2] + m1[3] * m2[3],
+        m1[0] * m2[4] + m1[2] * m2[5] + m1[4], m1[1] * m2[4] + m1[3] * m2[5] + m1[5]
+      ];
+    }
+    function parseTransformAttr(str) {
+      let m = [1, 0, 0, 1, 0, 0];
+      if (!str) return m;
+      const re = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+      let match;
+      while ((match = re.exec(str))) {
+        const fn = match[1].toLowerCase();
+        const args = match[2].trim().split(/[\s,]+/).map(Number).filter(v => Number.isFinite(v));
+        let t = null;
+        if (fn === 'matrix' && args.length >= 6) t = args.slice(0, 6);
+        else if (fn === 'translate') t = [1, 0, 0, 1, args[0] || 0, args[1] || 0];
+        else if (fn === 'scale') { const sx = args[0] === undefined ? 1 : args[0]; const sy = args[1] === undefined ? sx : args[1]; t = [sx, 0, 0, sy, 0, 0]; }
+        else if (fn === 'rotate') {
+          const a = (args[0] || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+          const cx = args[1] || 0, cy = args[2] || 0;
+          t = [ca, sa, -sa, ca, cx - ca * cx + sa * cy, cy - sa * cx - ca * cy];
+        } else if (fn === 'skewx') t = [1, 0, Math.tan((args[0] || 0) * Math.PI / 180), 1, 0, 0];
+        else if (fn === 'skewy') t = [1, Math.tan((args[0] || 0) * Math.PI / 180), 0, 1, 0, 0];
+        if (t) m = mulM(m, t);
+      }
+      return m;
+    }
+    function axisAligned(m) {
+      const s = Math.max(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]), 1e-9);
+      return Math.abs(m[1]) <= 1e-5 * s && Math.abs(m[2]) <= 1e-5 * s;
+    }
+    function similarityOf(m) {
+      const s1 = Math.hypot(m[0], m[1]), s2 = Math.hypot(m[2], m[3]);
+      if (s1 < 1e-9 || s2 < 1e-9) return null;
+      const s = Math.max(s1, s2);
+      if (Math.abs(s1 - s2) > 1e-4 * s) return null;
+      if (Math.abs(m[0] * m[2] + m[1] * m[3]) > 1e-4 * s1 * s2) return null;
+      return { angle: Math.atan2(m[1], m[0]) * 180 / Math.PI, s: s1 };
+    }
+    function parsePointsAttr(str) {
+      const nums = (str || '').match(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g);
+      const pts = [];
+      if (!nums) return pts;
+      for (let i = 0; i + 1 < nums.length; i += 2) pts.push([parseFloat(nums[i]), parseFloat(nums[i + 1])]);
+      return pts;
+    }
+
+    /* ---- path data parser (M L H V C S Q T A Z, absolute + relative) ---- */
+    function flattenCubic(x0, y0, x1, y1, x2, y2, x3, y3, out, tol, depth) {
+      const dx = x3 - x0, dy = y3 - y0, chord = Math.hypot(dx, dy);
+      let flat;
+      if (chord < 1e-9) {
+        flat = Math.hypot(x1 - x0, y1 - y0) <= tol && Math.hypot(x2 - x0, y2 - y0) <= tol && Math.hypot(x3 - x0, y3 - y0) <= tol;
+      } else {
+        const d1 = Math.abs((x1 - x0) * dy - (y1 - y0) * dx) / chord;
+        const d2 = Math.abs((x2 - x0) * dy - (y2 - y0) * dx) / chord;
+        flat = d1 <= tol && d2 <= tol;
+      }
+      if (flat || depth >= 14) { out.push([x3, y3]); return; }
+      const m1x = (x0 + x1) / 2, m1y = (y0 + y1) / 2;
+      const m2x = (x1 + x2) / 2, m2y = (y1 + y2) / 2;
+      const m3x = (x2 + x3) / 2, m3y = (y2 + y3) / 2;
+      const n1x = (m1x + m2x) / 2, n1y = (m1y + m2y) / 2;
+      const n2x = (m2x + m3x) / 2, n2y = (m2y + m3y) / 2;
+      const mx = (n1x + n2x) / 2, my = (n1y + n2y) / 2;
+      flattenCubic(x0, y0, m1x, m1y, n1x, n1y, mx, my, out, tol, depth + 1);
+      flattenCubic(mx, my, n2x, n2y, m3x, m3y, x3, y3, out, tol, depth + 1);
+    }
+    function flattenQuad(x0, y0, qx, qy, x1, y1, out, tol, depth) {
+      const c1x = x0 + 2 / 3 * (qx - x0), c1y = y0 + 2 / 3 * (qy - y0);
+      const c2x = x1 + 2 / 3 * (qx - x1), c2y = y1 + 2 / 3 * (qy - y1);
+      flattenCubic(x0, y0, c1x, c1y, c2x, c2y, x1, y1, out, tol, depth);
+    }
+    function sampleArc(x1, y1, rx, ry, phiDeg, fa, fs, x2, y2, out) {
+      if (!rx || !ry || (x1 === x2 && y1 === y2)) { out.push([x2, y2]); return; }
+      rx = Math.abs(rx); ry = Math.abs(ry);
+      const phi = phiDeg * Math.PI / 180, cosP = Math.cos(phi), sinP = Math.sin(phi);
+      const dx = (x1 - x2) / 2, dy = (y1 - y2) / 2;
+      const x1p = cosP * dx + sinP * dy, y1p = -sinP * dx + cosP * dy;
+      const lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry);
+      if (lam > 1) { const s = Math.sqrt(lam); rx *= s; ry *= s; }
+      const num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p;
+      const den = rx * rx * y1p * y1p + ry * ry * x1p * x1p;
+      const co = (fa === fs ? -1 : 1) * Math.sqrt(Math.max(0, num / Math.max(den, 1e-18)));
+      const cxp = co * (rx * y1p / ry), cyp = co * (-ry * x1p / rx);
+      const cx = cosP * cxp - sinP * cyp + (x1 + x2) / 2;
+      const cy = sinP * cxp + cosP * cyp + (y1 + y2) / 2;
+      const ang = (ux, uy, vx, vy) => {
+        const dot = ux * vx + uy * vy;
+        const len = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+        let a = Math.acos(clamp(len ? dot / len : 0, -1, 1));
+        if (ux * vy - uy * vx < 0) a = -a;
+        return a;
+      };
+      const th1 = ang(1, 0, (x1p - cxp) / rx, (y1p - cyp) / ry);
+      let dth = ang((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
+      if (!fs && dth > 0) dth -= 2 * Math.PI;
+      if (fs && dth < 0) dth += 2 * Math.PI;
+      const r = Math.max(rx, ry);
+      const maxStep = 2 * Math.acos(clamp(1 - 0.35 / Math.max(r, 0.35), -1, 1));
+      const steps = Math.max(2, Math.min(180, Math.ceil(Math.abs(dth) / Math.max(maxStep, 1e-4))));
+      for (let k = 1; k <= steps; k++) {
+        if (k === steps) { out.push([x2, y2]); break; }
+        const t = th1 + dth * k / steps;
+        out.push([cosP * rx * Math.cos(t) - sinP * ry * Math.sin(t) + cx, sinP * rx * Math.cos(t) + cosP * ry * Math.sin(t) + cy]);
+      }
+    }
+    function parsePathData(d) {
+      const contours = [];
+      let cur = null, x = 0, y = 0, sx = 0, sy = 0, cmd = '', lastCtrlX = 0, lastCtrlY = 0, lastCmd = '';
+      let i = 0; const n = d.length, TOL = 0.35;
+      const isWs = c => c === ' ' || c === '\t' || c === '\n' || c === '\r' || c === '\f' || c === ',';
+      const skip = () => { while (i < n && isWs(d[i])) i++; };
+      const readNum = () => {
+        skip();
+        const start = i;
+        if (d[i] === '+' || d[i] === '-') i++;
+        let digits = false;
+        while (i < n && d[i] >= '0' && d[i] <= '9') { i++; digits = true; }
+        if (d[i] === '.') { i++; while (i < n && d[i] >= '0' && d[i] <= '9') { i++; digits = true; } }
+        if (digits && (d[i] === 'e' || d[i] === 'E')) {
+          let j = i + 1; if (d[j] === '+' || d[j] === '-') j++;
+          if (d[j] >= '0' && d[j] <= '9') { i = j; while (i < n && d[i] >= '0' && d[i] <= '9') i++; }
+        }
+        if (!digits) throw new Error('路径数字解析失败');
+        return parseFloat(d.slice(start, i));
+      };
+      const readFlag = () => { skip(); const c = d[i]; if (c === '0' || c === '1') { i++; return c === '1' ? 1 : 0; } throw new Error('路径圆弧标志解析失败'); };
+      const finishContour = () => {
+        if (cur && cur.pts.length > 1) {
+          const outPts = [cur.pts[0]];
+          for (let k = 1; k < cur.pts.length; k++) {
+            const p = cur.pts[k], q = outPts[outPts.length - 1];
+            if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-6) outPts.push(p);
+          }
+          if (cur.closed && outPts.length > 2 && Math.hypot(outPts[0][0] - outPts[outPts.length - 1][0], outPts[0][1] - outPts[outPts.length - 1][1]) < 1e-6) outPts.pop();
+          if (outPts.length > 1) contours.push({ pts: outPts, closed: !!cur.closed });
+        }
+        cur = null;
+      };
+      const push = (nx, ny) => { cur.pts.push([nx, ny]); x = nx; y = ny; };
+      while (true) {
+        skip();
+        if (i >= n) break;
+        const ch = d[i];
+        if (/[a-zA-Z]/.test(ch)) { cmd = ch; i++; }
+        else if (!cmd) throw new Error('路径必须以命令字母开头');
+        if (!cmd) break;
+        const rel = cmd === cmd.toLowerCase();
+        const C = cmd.toUpperCase();
+        if (C === 'Z') {
+          if (cur) { cur.closed = true; x = sx; y = sy; }
+          lastCmd = 'Z'; cmd = '';
+          continue;
+        }
+        if (C === 'M') {
+          const nx = readNum() + (rel ? x : 0), ny = readNum() + (rel ? y : 0);
+          finishContour();
+          cur = { pts: [[nx, ny]] };
+          sx = nx; sy = ny; x = nx; y = ny;
+          lastCtrlX = x; lastCtrlY = y; lastCmd = 'M';
+          cmd = rel ? 'l' : 'L';
+          continue;
+        }
+        if (!cur) { cur = { pts: [[x, y]] }; sx = x; sy = y; }
+        if (C === 'L') {
+          const nx = readNum() + (rel ? x : 0), ny = readNum() + (rel ? y : 0);
+          push(nx, ny); lastCtrlX = x; lastCtrlY = y; lastCmd = 'L';
+        } else if (C === 'H') {
+          const nx = readNum() + (rel ? x : 0);
+          push(nx, y); lastCtrlX = x; lastCtrlY = y; lastCmd = 'L';
+        } else if (C === 'V') {
+          const ny = readNum() + (rel ? y : 0);
+          push(x, ny); lastCtrlX = x; lastCtrlY = y; lastCmd = 'L';
+        } else if (C === 'C') {
+          const c1x = readNum() + (rel ? x : 0), c1y = readNum() + (rel ? y : 0);
+          const c2x = readNum() + (rel ? x : 0), c2y = readNum() + (rel ? y : 0);
+          const ex = readNum() + (rel ? x : 0), ey = readNum() + (rel ? y : 0);
+          flattenCubic(x, y, c1x, c1y, c2x, c2y, ex, ey, cur.pts, TOL, 0);
+          lastCtrlX = c2x; lastCtrlY = c2y; x = ex; y = ey; lastCmd = 'C';
+        } else if (C === 'S') {
+          const usePrev = lastCmd === 'C' || lastCmd === 'S';
+          const c1x = usePrev ? 2 * x - lastCtrlX : x, c1y = usePrev ? 2 * y - lastCtrlY : y;
+          const c2x = readNum() + (rel ? x : 0), c2y = readNum() + (rel ? y : 0);
+          const ex = readNum() + (rel ? x : 0), ey = readNum() + (rel ? y : 0);
+          flattenCubic(x, y, c1x, c1y, c2x, c2y, ex, ey, cur.pts, TOL, 0);
+          lastCtrlX = c2x; lastCtrlY = c2y; x = ex; y = ey; lastCmd = 'S';
+        } else if (C === 'Q') {
+          const qx = readNum() + (rel ? x : 0), qy = readNum() + (rel ? y : 0);
+          const ex = readNum() + (rel ? x : 0), ey = readNum() + (rel ? y : 0);
+          flattenQuad(x, y, qx, qy, ex, ey, cur.pts, TOL, 0);
+          lastCtrlX = qx; lastCtrlY = qy; x = ex; y = ey; lastCmd = 'Q';
+        } else if (C === 'T') {
+          const usePrev = lastCmd === 'Q' || lastCmd === 'T';
+          const qx = usePrev ? 2 * x - lastCtrlX : x, qy = usePrev ? 2 * y - lastCtrlY : y;
+          const ex = readNum() + (rel ? x : 0), ey = readNum() + (rel ? y : 0);
+          flattenQuad(x, y, qx, qy, ex, ey, cur.pts, TOL, 0);
+          lastCtrlX = qx; lastCtrlY = qy; x = ex; y = ey; lastCmd = 'T';
+        } else if (C === 'A') {
+          const rx = readNum(), ry = readNum(), rot = readNum();
+          const fa = readFlag(), fs = readFlag();
+          const ex = readNum() + (rel ? x : 0), ey = readNum() + (rel ? y : 0);
+          sampleArc(x, y, rx, ry, rot, fa, fs, ex, ey, cur.pts);
+          x = ex; y = ey; lastCtrlX = x; lastCtrlY = y; lastCmd = 'A';
+        } else {
+          throw new Error('不支持的路径命令 ' + cmd);
+        }
+      }
+      finishContour();
+      return contours;
+    }
+
+    function styleFromState(st, opacity, scale) {
+      const rawFill = resolveCurrentColor(st.fill, st), rawStroke = resolveCurrentColor(st.stroke, st);
+      let fill = null, gradFill = false;
+      if (rawFill && /^url\(/i.test(rawFill)) { fill = '#808080'; gradFill = true; }
+      else fill = toHex(rawFill);
+      const stroke = toHex(rawStroke);
+      let sw = parseFloat(st['stroke-width']); if (!Number.isFinite(sw)) sw = 1;
+      sw *= scale;
+      const cap = ['butt', 'round', 'square'].includes((st['stroke-linecap'] || '').toLowerCase()) ? st['stroke-linecap'].toLowerCase() : 'butt';
+      const join = ['miter', 'round', 'bevel'].includes((st['stroke-linejoin'] || '').toLowerCase()) ? st['stroke-linejoin'].toLowerCase() : 'miter';
+      let dash = '';
+      const dRaw = String(st['stroke-dasharray'] || '').trim();
+      if (dRaw && dRaw !== 'none') {
+        const nums = dRaw.split(/[\s,]+/).map(Number).filter(v => Number.isFinite(v) && v >= 0);
+        if (nums.length) dash = nums.map(v => round2(v * scale)).join(' ');
+      }
+      const fillEnabled = !!fill;
+      const strokeEnabled = !!stroke && sw > 0;
+      return { fillEnabled, fill: fill || '#83b399', strokeEnabled, stroke: stroke || '#c2a66b', strokeWidth: Math.max(0.1, round2(sw)), cap, join, dash, opacity: round2(opacity), fillRule: (st['fill-rule'] || '').toLowerCase() === 'evenodd' ? 'evenodd' : 'nonzero', gradfill: gradFill };
+    }
+
+    function convertElement(el, tag, st, ctm, op, ctx) {
+      const scale = Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2])) || 1;
+      const s = styleFromState(st, op, scale);
+      const base = { fillEnabled: s.fillEnabled, fill: s.fill, strokeEnabled: s.strokeEnabled, stroke: s.stroke, strokeWidth: s.strokeWidth, cap: s.cap, join: s.join, dash: s.dash, opacity: s.opacity, fillRule: s.fillRule, rotation: 0 };
+      const name = el.getAttribute('data-name') || el.id || tag;
+      const P = (px, py) => ({ x: round2(ctm[0] * px + ctm[2] * py + ctm[4]), y: round2(ctm[1] * px + ctm[3] * py + ctm[5]) });
+      const num = (v, d = 0) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
+      let layer = null;
+      if (tag === 'line') {
+        layer = makeLayer('line', Object.assign(base, { name, points: [P(num(el.getAttribute('x1')), num(el.getAttribute('y1'))), P(num(el.getAttribute('x2')), num(el.getAttribute('y2')))] }));
+      } else if (tag === 'polyline' || tag === 'polygon') {
+        const pts = parsePointsAttr(el.getAttribute('points')).map(([px, py]) => P(px, py));
+        if (pts.length >= 2) layer = makeLayer('poly', Object.assign(base, { name, points: pts, closed: tag === 'polygon' }));
+        if (layer && tag === 'polygon' && el.getAttribute('data-wb-shape') === 'hex') layer.hex = true;
+      } else if (tag === 'rect') {
+        const rx0 = num(el.getAttribute('x')), ry0 = num(el.getAttribute('y')), w = num(el.getAttribute('width')), h = num(el.getAttribute('height'));
+        const r = el.hasAttribute('rx') ? num(el.getAttribute('rx')) : (el.hasAttribute('ry') ? num(el.getAttribute('ry')) : 0);
+        if (w > 0 && h > 0) {
+          if (axisAligned(ctm)) {
+            const ax = ctm[0], dy = ctm[3];
+            const xa = ax * rx0 + ctm[4], xb = ax * (rx0 + w) + ctm[4];
+            const ya = dy * ry0 + ctm[5], yb = dy * (ry0 + h) + ctm[5];
+            layer = makeLayer('rect', Object.assign(base, { name, x: round2(Math.min(xa, xb)), y: round2(Math.min(ya, yb)), w: round2(Math.abs(xb - xa)), h: round2(Math.abs(yb - ya)), corner: round2(r * Math.abs(ax)) }));
+          } else {
+            const sim = similarityOf(ctm);
+            if (sim) {
+              const c = P(rx0 + w / 2, ry0 + h / 2), tw = w * sim.s, th = h * sim.s;
+              layer = makeLayer('rect', Object.assign(base, { name, x: round2(c.x - tw / 2), y: round2(c.y - th / 2), w: round2(tw), h: round2(th), corner: round2(r * sim.s), rotation: round2(sim.angle), pivot: { x: round2(c.x), y: round2(c.y) } }));
+            } else {
+              layer = makeLayer('poly', Object.assign(base, { name, closed: true, points: [P(rx0, ry0), P(rx0 + w, ry0), P(rx0 + w, ry0 + h), P(rx0, ry0 + h)] }));
+            }
+          }
+        }
+      } else if (tag === 'circle' || tag === 'ellipse') {
+        const cx0 = num(el.getAttribute('cx')), cy0 = num(el.getAttribute('cy'));
+        let rx = tag === 'circle' ? num(el.getAttribute('r')) : num(el.getAttribute('rx'));
+        let ry = tag === 'circle' ? rx : num(el.getAttribute('ry'));
+        if (tag === 'ellipse' && (rx <= 0 || ry <= 0)) { rx = rx > 0 ? rx : ry; ry = ry > 0 ? ry : rx; }
+        if (rx > 0 && ry > 0) {
+          if (axisAligned(ctm)) {
+            const sx = Math.abs(ctm[0]), sy = Math.abs(ctm[3]);
+            const c = P(cx0, cy0);
+            if (Math.abs(rx * sx - ry * sy) < 1e-4 * Math.max(rx * sx, ry * sy, 1e-9)) layer = makeLayer('circle', Object.assign(base, { name, cx: c.x, cy: c.y, r: round2(rx * sx) }));
+            else layer = makeLayer('ellipse', Object.assign(base, { name, cx: c.x, cy: c.y, rx: round2(rx * sx), ry: round2(ry * sy) }));
+          } else {
+            const sim = similarityOf(ctm);
+            if (sim) {
+              const c = P(cx0, cy0);
+              if (Math.abs(rx - ry) < 1e-4 * Math.max(rx, ry)) layer = makeLayer('circle', Object.assign(base, { name, cx: c.x, cy: c.y, r: round2(rx * sim.s), rotation: round2(sim.angle), pivot: { x: c.x, y: c.y } }));
+              else layer = makeLayer('ellipse', Object.assign(base, { name, cx: c.x, cy: c.y, rx: round2(rx * sim.s), ry: round2(ry * sim.s), rotation: round2(sim.angle), pivot: { x: c.x, y: c.y } }));
+            } else {
+              const pts = [];
+              for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2; pts.push(P(cx0 + Math.cos(a) * rx, cy0 + Math.sin(a) * ry)); }
+              layer = makeLayer('poly', Object.assign(base, { name, closed: true, points: pts }));
+            }
+          }
+        }
+      } else if (tag === 'path') {
+        const d = el.getAttribute('d') || '';
+        let contours;
+        try { contours = parsePathData(d); } catch (err) { ctx.stats.badPath++; return null; }
+        contours = contours.map(c => ({ points: c.pts.map(([px, py]) => P(px, py)), closed: c.closed })).filter(c => c.points.length >= 2);
+        if (contours.length === 1) layer = makeLayer('poly', Object.assign(base, { name, points: contours[0].points, closed: contours[0].closed }));
+        else if (contours.length > 1) layer = makeLayer('path', Object.assign(base, { name, contours }));
+      }
+      if (layer && s.gradfill) ctx.stats.gradFill++;
+      if (layer && !layer.strokeEnabled && !layer.fillEnabled) return null;
+      return layer;
+    }
+
+    function walkSvg(el, parentSt, parentCtm, parentOp, groupName, ctx) {
+      const tag = el.localName ? el.localName.toLowerCase() : '';
+      if (!tag) return;
+      if (SKIP_SILENT.has(tag)) return;
+      if (SKIP_WARN.has(tag)) { ctx.stats.skipped++; return; }
+      const st = readState(el, parentSt);
+      const op = clamp(parentOp * st._op, 0, 1);
+      const maskDef = el.hasAttribute('data-wb-mask');
+      if (st._hidden && !maskDef) return;
+      if (tag === 'rect' && el.getAttribute('data-wb-bg') === 'true') {
+        const c = toHex(resolveCurrentColor(st.fill, st));
+        if (c) ctx.bg = c;
+        return;
+      }
+      const ctm = mulM(parentCtm, parseTransformAttr(el.getAttribute('transform')));
+      if (tag === 'g' || tag === 'svg' || tag === 'a') {
+        const gname = el.id || groupName;
+        for (const child of Array.from(el.children)) walkSvg(child, st, ctm, op, gname, ctx);
+        return;
+      }
+      const layer = convertElement(el, tag, st, ctm, op, ctx);
+      if (layer) {
+        if (maskDef) { layer.mask = true; layer.maskCount = clamp(Math.round(Number(el.getAttribute('data-wb-mask')) || 1), 1, 999); }
+        if (!el.getAttribute('data-name') && !el.id && groupName) layer.name = groupName + ' · ' + layer.name;
+        layer.name = uniqueName(layer.name, ctx.layers);
+        ctx.layers.push(layer);
+      } else if (!['line', 'polyline', 'polygon', 'rect', 'circle', 'ellipse', 'path'].includes(tag)) {
+        ctx.stats.skipped++;
+      }
+    }
+
+    function importSvgText(text) {
+      let xml;
+      try { xml = new DOMParser().parseFromString(text, 'image/svg+xml'); } catch (_) { throw new Error('无法解析文件'); }
+      const root = xml.documentElement;
+      if (!root || root.localName.toLowerCase() !== 'svg' || xml.getElementsByTagName('parsererror').length) throw new Error('不是有效的 SVG 文件');
+      let vx = 0, vy = 0, vw, vh;
+      const vb = (root.getAttribute('viewBox') || '').trim();
+      const arr = vb ? vb.split(/[\s,]+/).map(Number) : [];
+      if (arr.length === 4 && arr.every(Number.isFinite) && arr[2] > 0 && arr[3] > 0) { vx = arr[0]; vy = arr[1]; vw = arr[2]; vh = arr[3]; }
+      else {
+        const w = parseFloat(root.getAttribute('width')), h = parseFloat(root.getAttribute('height'));
+        vw = Number.isFinite(w) && w > 0 ? w : 1024;
+        vh = Number.isFinite(h) && h > 0 ? h : vw;
+      }
+      const ctx = { layers: [], bg: null, stats: { skipped: 0, badPath: 0, gradFill: 0 } };
+      const rootSt = readState(root, SVG_DEFAULTS);
+      const rootCtm = mulM([1, 0, 0, 1, -vx, -vy], parseTransformAttr(root.getAttribute('transform')));
+      for (const child of Array.from(root.children)) walkSvg(child, rootSt, rootCtm, rootSt._op, '', ctx);
+      return { layers: ctx.layers, W: vw, H: vh, stats: ctx.stats, bg: ctx.bg };
+    }
+
+    function loadSvgImport(text) {
+      let res;
+      try { res = importSvgText(text); } catch (err) { toast('导入失败：' + (err && err.message ? err.message : '不是有效的 SVG')); return false; }
+      if (!res.layers.length) { toast('没有在 SVG 中找到可编辑的图形元素'); return false; }
+      draft = null; drag = null; draftRoot.replaceChildren();
+      mutate(() => { doc.W = round2(res.W); doc.H = round2(res.H); if (res.bg) doc.bg = res.bg; layers = res.layers; selectOnly(layers[0].id); });
+      fitView();
+      const extra = [res.stats.skipped ? `跳过 ${res.stats.skipped} 个不支持的元素` : '', res.stats.badPath ? `${res.stats.badPath} 条路径解析失败` : '', res.stats.gradFill ? `${res.stats.gradFill} 个渐变填充改用灰色` : ''].filter(Boolean).join('，');
+      toast(`已导入 ${res.layers.length} 个图层（${round2(res.W)} × ${round2(res.H)}）${extra ? ' · ' + extra : ''}`);
+      return true;
+    }
+
+    /* ================================================================ code create: paste SVG tag code -> new layers */
+    function openCodeModal() {
+      const m = $('codeModal');
+      if (!m) return;
+      $('codeDocSize').textContent = `${round2(doc.W)} × ${round2(doc.H)}`;
+      $('codeError').textContent = '';
+      m.classList.add('show');
+      m.setAttribute('aria-hidden', 'false');
+      setTimeout(() => { try { $('codeInput').focus(); } catch (_) {} }, 30);
+    }
+    function closeCodeModal() {
+      const m = $('codeModal');
+      if (!m) return;
+      m.classList.remove('show');
+      m.setAttribute('aria-hidden', 'true');
+    }
+    function parseSnippetLayers(text) {
+      const src = String(text || '').trim();
+      if (!src) throw new Error('请粘贴 SVG 图形标签代码');
+      const isFull = /^<svg[\s>]/i.test(src);
+      let xml;
+      try {
+        xml = new DOMParser().parseFromString(isFull ? src : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${doc.W} ${doc.H}">${src}</svg>`, 'image/svg+xml');
+      } catch (_) { throw new Error('代码无法解析'); }
+      if (!xml || xml.getElementsByTagName('parsererror').length || !xml.documentElement) throw new Error('代码不是有效的 SVG 片段（请检查标签闭合与引号）');
+      const root = xml.documentElement;
+      if (!root.localName || root.localName.toLowerCase() !== 'svg') throw new Error('代码不是有效的 SVG 片段');
+      let vx = 0, vy = 0;
+      if (isFull) {
+        const arr = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+        if (arr.length === 4 && arr.every(Number.isFinite)) { vx = arr[0]; vy = arr[1]; }
+      }
+      const ctx = { layers: layers.slice(), bg: null, stats: { skipped: 0, badPath: 0, gradFill: 0 } };
+      const baseCount = ctx.layers.length;
+      const rootSt = readState(root, SVG_DEFAULTS);
+      const rootCtm = mulM([1, 0, 0, 1, -vx, -vy], parseTransformAttr(root.getAttribute('transform')));
+      for (const child of Array.from(root.children)) walkSvg(child, rootSt, rootCtm, rootSt._op, '', ctx);
+      const added = ctx.layers.slice(baseCount);
+      if (!added.length) throw new Error(ctx.stats.badPath ? '路径 d 解析失败，请检查 path 的 d 属性' : '没有识别出可编辑图形（支持 line / polyline / polygon / rect / circle / ellipse / path）');
+      return { layers: added, stats: ctx.stats };
+    }
+    function createFromCode() {
+      let res;
+      try { res = parseSnippetLayers($('codeInput').value); }
+      catch (err) { $('codeError').textContent = err && err.message ? err.message : String(err); return; }
+      closeCodeModal();
+      mutate(() => {
+        for (const nl of res.layers) layers.push(nl);
+        selectOnly(res.layers[res.layers.length - 1].id);
+      }, `代码新建：已添加 ${res.layers.length} 个图层`);
+      const extra = [res.stats.skipped ? `跳过 ${res.stats.skipped} 个不支持的元素` : '', res.stats.badPath ? `${res.stats.badPath} 条路径解析失败` : '', res.stats.gradFill ? `${res.stats.gradFill} 个渐变填充改用灰色` : ''].filter(Boolean).join('，');
+      status(`代码新建 ${res.layers.length} 个图层：${res.layers.map(x => x.name).slice(0, 4).join('、')}${res.layers.length > 4 ? ' …' : ''}${extra ? ' · ' + extra : ''}`);
+    }
+    $('codeNewBtn').addEventListener('click', openCodeModal);
+    $('codeClose').addEventListener('click', closeCodeModal);
+    $('codeCancel').addEventListener('click', closeCodeModal);
+    $('codeCreate').addEventListener('click', createFromCode);
+    $('codeModal').addEventListener('pointerdown', e => { if (e.target === $('codeModal')) closeCodeModal(); });
+    $('codeInput').addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); createFromCode(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeCodeModal(); }
+    });
+    $('codeInput').addEventListener('input', () => { if ($('codeError').textContent) $('codeError').textContent = ''; });
+
+    /* ---- import triggers ---- */
+    $('importSvgBtn').addEventListener('click', () => $('importFile').click());
+    $('importFile').addEventListener('change', e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => { loadSvgImport(String(reader.result)); e.target.value = ''; };
+      reader.readAsText(f);
+    });
+    canvasWrap.addEventListener('dragover', e => { e.preventDefault(); });
+    canvasWrap.addEventListener('drop', e => {
+      e.preventDefault();
+      const f = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files[0] : null;
+      if (!f) return;
+      if (!/\.svg$/i.test(f.name) && f.type !== 'image/svg+xml') { toast('请拖入 .svg 文件'); return; }
+      const reader = new FileReader();
+      reader.onload = () => loadSvgImport(String(reader.result));
+      reader.readAsText(f);
+    });
+
+    /* ================================================================ keyboard */
+    document.addEventListener('keydown', e => {
+      const t = e.target;
+      const editing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      if (e.code === 'Space' && !editing) {
+        if (!spaceDown) { spaceDown = true; editor.classList.add('pan-ready'); }
+        e.preventDefault();
+        return;
+      }
+      if ($('codeModal') && $('codeModal').classList.contains('show')) {
+        if (e.key === 'Escape') { e.preventDefault(); closeCodeModal(); }
+        return;
+      }
+      if (e.key === 'Escape' && layerDrag) { finishLayerDrag(false); e.preventDefault(); return; }
+      if (editing) return;
+      const ctrl = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (ctrl && key === 'a') {
+        e.preventDefault();
+        selectAllLayers(); render();
+        status(`已全选 ${selectedIds.length} 个图层 · Ctrl+C 复制 SVG · Ctrl+点击增减选择 · Esc 取消`);
+        return;
+      }
+      if (ctrl && key === 'c') { e.preventDefault(); copySelectionSvg(); return; }
+      if (ctrl && key === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+      if (ctrl && key === 'y') { e.preventDefault(); redo(); return; }
+      if (ctrl && key === 'd') { e.preventDefault(); duplicateSelected(); return; }
+      if (ctrl && key === 's') { e.preventDefault(); download(svgMarkup(), 'svg-workbench.svg', 'image/svg+xml'); toast('SVG 已导出'); return; }
+      if (ctrl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        if (selected() && tool === 'select' && !draft) {
+          e.preventDefault();
+          flipSelected(e.key === 'ArrowLeft' || e.key === 'ArrowRight' ? 'h' : 'v');
+        }
+        return;
+      }
+      if (ctrl || e.altKey) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (tool === 'poly' && draft) {
+          if (draft.pts.length) draft.pts.pop(); else draft = null;
+          renderDraft(); e.preventDefault(); return;
+        }
+        if (selected()) { e.preventDefault(); deleteSelected(); }
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (draft) { draft = null; drag = null; draftRoot.replaceChildren(); setTool('select'); status('已取消绘制'); }
+        else if (selectedIds.length) { selectOnly(null); render(); status('已取消选择'); }
+        else if (tool !== 'select') setTool('select');
+        return;
+      }
+      if (e.key === 'Enter') {
+        if (tool === 'poly' && draft) { e.preventDefault(); finishPoly(false); }
+        return;
+      }
+      if (e.key.startsWith('Arrow') && selected() && tool === 'select') {
+        const movers = selectedLayers().filter(l => !l.locked);
+        if (!movers.length) return;
+        e.preventDefault();
+        const step = (snapOn() ? snapStep() : 1) * (e.shiftKey ? 10 : 1);
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        mutate(() => movers.forEach(l => translateLayer(l, dx, dy)));
+        return;
+      }
+      if (key === 'c' && !ctrl) { openCodeModal(); return; }
+      const map = { v: 'select', l: 'line', p: 'poly', r: 'rect', e: 'ellipse', t: 'triangle', h: 'hex' };
+      if (map[key] && !ctrl) setTool(map[key]);
+    });
+    document.addEventListener('keyup', e => {
+      if (e.code === 'Space') { spaceDown = false; editor.classList.remove('pan-ready'); }
+    });
+    window.addEventListener('blur', () => { spaceDown = false; editor.classList.remove('pan-ready'); });
+
+    /* ================================================================ restore / init */
+    function normalizeLayer(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const types = ['line', 'poly', 'rect', 'circle', 'ellipse', 'path'];
+      if (!types.includes(raw.type)) return null;
+      const type = raw.type;
+      const l = makeLayer(type, {});
+      l.id = typeof raw.id === 'string' && raw.id ? raw.id : uid();
+      l.name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, 60) : TYPE_LABEL[type];
+      l.visible = raw.visible !== false;
+      l.locked = raw.locked === true;
+      l.strokeEnabled = raw.strokeEnabled !== false;
+      l.stroke = toHex(raw.stroke) || '#c2a66b';
+      l.strokeWidth = Math.max(0.1, Number(raw.strokeWidth) || 1);
+      l.cap = ['butt', 'round', 'square'].includes(raw.cap) ? raw.cap : 'butt';
+      l.join = ['miter', 'round', 'bevel'].includes(raw.join) ? raw.join : 'miter';
+      l.dash = typeof raw.dash === 'string' ? raw.dash.slice(0, 60) : '';
+      l.opacity = Number.isFinite(Number(raw.opacity)) ? clamp(Number(raw.opacity), 0, 1) : 1;
+      l.fillEnabled = raw.fillEnabled === true;
+      l.fill = toHex(raw.fill) || '#83b399';
+      l.fillRule = raw.fillRule === 'nonzero' ? 'nonzero' : 'evenodd';
+      l.rotation = Number.isFinite(Number(raw.rotation)) ? Number(raw.rotation) : 0;
+      l.hex = raw.hex === true;
+      l.mask = raw.mask === true;
+      l.maskCount = clamp(Math.round(Number(raw.maskCount) || 1), 1, 999);
+      if (raw.pivot && Number.isFinite(Number(raw.pivot.x)) && Number.isFinite(Number(raw.pivot.y))) l.pivot = { x: round2(Number(raw.pivot.x)), y: round2(Number(raw.pivot.y)) };
+      const pt = p => ({ x: Number.isFinite(Number(p && p.x)) ? round2(Number(p.x)) : 0, y: Number.isFinite(Number(p && p.y)) ? round2(Number(p.y)) : 0 });
+      const fnum = (v, d = 0) => Number.isFinite(Number(v)) ? Number(v) : d;
+      if (type === 'line' || type === 'poly') {
+        if (!Array.isArray(raw.points) || raw.points.length < 2) return null;
+        l.points = (type === 'line' ? raw.points.slice(0, 2) : raw.points).map(pt);
+        l.closed = type === 'poly' && raw.closed === true;
+      } else if (type === 'path') {
+        if (!Array.isArray(raw.contours) || !raw.contours.length) return null;
+        l.contours = raw.contours.map(c => ({ points: (Array.isArray(c && c.points) ? c.points : []).map(pt), closed: !!(c && c.closed) })).filter(c => c.points.length >= 2);
+        if (!l.contours.length) return null;
+      } else if (type === 'rect') {
+        l.x = fnum(raw.x); l.y = fnum(raw.y); l.w = Math.max(0.5, fnum(raw.w, 10)); l.h = Math.max(0.5, fnum(raw.h, 10));
+        l.corner = Math.max(0, fnum(raw.corner, 0));
+      } else if (type === 'circle') {
+        l.cx = fnum(raw.cx, 100); l.cy = fnum(raw.cy, 100); l.r = Math.max(0.5, fnum(raw.r, 10));
+      } else if (type === 'ellipse') {
+        l.cx = fnum(raw.cx, 100); l.cy = fnum(raw.cy, 100); l.rx = Math.max(0.5, fnum(raw.rx, 10)); l.ry = Math.max(0.5, fnum(raw.ry, 10));
+      }
+      return l;
+    }
+
+    function init() {
+      let loaded = false;
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (saved && Array.isArray(saved.layers) && saved.W > 0 && saved.H > 0) {
+          doc = { W: clamp(Number(saved.W) || 1024, 16, 16384), H: clamp(Number(saved.H) || 1024, 16, 16384), bg: saved.bg === 'transparent' || /^#[0-9a-f]{6}$/i.test(saved.bg || '') ? saved.bg : '#0d1315' };
+          const ls = saved.layers.map(normalizeLayer).filter(Boolean);
+          if (ls.length || saved.layers.length === 0) { layers = ls; selectOnly(layers[0] ? layers[0].id : null); loaded = true; }
+        }
+      } catch (_) {}
+      if (!loaded) sampleDoc();
+      syncDocUI();
+      fitView();
+      setTool('select');
+      render();
+    }
+
+    let resizeRaf = 0;
+    new ResizeObserver(() => {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => { fitView(); });
+    }).observe(canvasWrap);
+
+    init();
+
+    // expose a tiny debug handle for automated QA
+    window.__wb = {
+      get doc() { return doc; },
+      get layers() { return layers; },
+      get selectedId() { return selectedId; },
+      get selectedIds() { return selectedIds.slice(); },
+      get tool() { return tool; },
+      get view() { return view; },
+      get history() { return history.length; },
+      get drag() { return drag; },
+      setSelected(id) { selectOnly(id); render(); },
+      selectLayerFromList,
+      toggleSelect(id) { toggleSelection(id); render(); },
+      selectAll() { selectAllLayers(); render(); },
+      selectedSvgMarkup,
+      setTool,
+      svgMarkup,
+      importSvgText,
+      loadSvgImport,
+      undo, redo,
+      docToClient(x, y) { const pt = editor.createSVGPoint(); pt.x = x; pt.y = y; const p = pt.matrixTransform(editor.getScreenCTM()); return { x: p.x, y: p.y }; },
+      fitView
+    };
+  })();
+  </script>
+</body>
+</html>

@@ -56,6 +56,12 @@
           "description": "可视化编辑家族树，支持添加子嗣、拖拽平移、保存/恢复与导出 PNG。",
           "url": "web/tool/族谱编辑器.html",
           "tag": "TOOL"
+        },
+        {
+          "title": "SVG 矢量绘图工作台",
+          "description": "浏览器里的矢量绘图台：形状与路径编辑、图层管理、吸附与网格，支持上传与下载 SVG。",
+          "url": "web/tool/SVG矢量绘图工作台.html",
+          "tag": "TOOL"
         }
       ]
     },

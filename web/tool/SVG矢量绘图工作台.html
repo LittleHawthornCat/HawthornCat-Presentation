@@ -118,6 +118,11 @@
     .rot-handle:hover { fill: #453e29; }
     .scale-handle { fill: #e0c783; stroke: #10191b; stroke-width: 1.2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
     .scale-handle:hover { fill: #fff0bd; stroke: #3b3118; }
+    .tangent-line { stroke: #7fb6cc; stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; opacity: .85; }
+    .tangent-handle { fill: #7fb6cc; stroke: #0c1416; stroke-width: 1.2; vector-effect: non-scaling-stroke; cursor: crosshair; }
+    .tangent-handle:hover { fill: #c9f0ff; }
+    .curve-node { padding-bottom: 5px; margin-bottom: 6px; border-bottom: 1px dashed rgba(127, 182, 204, .22); }
+    .curve-node:last-child { border-bottom: none; }
 
     /* ---------- inspector ---------- */
     .inspector-body { flex: 1; min-height: 0; padding: 12px 13px; overflow: auto; }
@@ -216,7 +221,7 @@
       <div class="mark"><span>SVG</span></div>
       <div>
         <h1>SVG 矢量绘图工作台</h1>
-        <div class="subtitle">直接绘制图形 · 再按一次拖动 · Ctrl 拖端点保持方向调长度（15° 步进旋转）· 框右下角缩放 · Ctrl+点击多选 / Ctrl+A 全选 / Ctrl+C 复制 · 颜色 / 粗细 / 线端 / 上传与下载 SVG</div>
+        <div class="subtitle">直接绘制图形 · 再按一次拖动 · Ctrl 拖端点保持方向调长度（15° 步进旋转）· N 点曲线（关键点 + 居中切线段：角度=切线方向，长度=曲率半径）· 框右下角缩放 · Ctrl+点击多选 / Ctrl+A 全选 / Ctrl+C 复制 · 颜色 / 粗细 / 线端 / 上传与下载 SVG</div>
       </div>
     </div>
     <div class="top-actions">
@@ -239,6 +244,9 @@
       </button>
       <button class="tool-btn" type="button" data-tool="poly" title="折线 / 多边形 (P)：单击逐点，双击或 Enter 结束">
         <svg viewBox="0 0 20 20"><polyline points="3,14.5 7,6.5 11,12 17,4"/><circle cx="3" cy="14.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="7" cy="6.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="11" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="17" cy="4" r="1.4" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button class="tool-btn" type="button" data-tool="curve" title="N 点曲线 (K)：单击逐点放关键点，双击 / Enter 结束，点击起点闭合 · 关键点带居中切线段（角度=切线方向，长度=曲率半径 R）">
+        <svg viewBox="0 0 20 20"><path d="M2.5 14.5C5 6 8 6 10 11s5 5 7.5-6.5"/><circle cx="2.5" cy="14.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="10" cy="11" r="1.3" fill="currentColor" stroke="none"/><circle cx="17.5" cy="4.5" r="1.3" fill="currentColor" stroke="none"/></svg>
       </button>
       <button class="tool-btn" type="button" data-tool="rect" title="矩形 (R)：拖动绘制，Shift 正方形">
         <svg viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="11"/></svg>
@@ -401,9 +409,9 @@
     const svgNode = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
     const ptsStr = pts => pts.map(p => `${round2(p.x)},${round2(p.y)}`).join(' ');
 
-    const TYPE_LABEL = { line: '直线', poly: '折线 / 多边形', rect: '矩形', circle: '圆形', ellipse: '椭圆', path: '路径' };
-    const TYPE_LETTER = { line: 'L', poly: 'P', rect: 'R', circle: 'O', ellipse: 'E', path: 'D' };
-    const GEOM_KEYS = ['points', 'closed', 'contours', 'x', 'y', 'w', 'h', 'corner', 'cx', 'cy', 'r', 'rx', 'ry'];
+    const TYPE_LABEL = { line: '直线', poly: '折线 / 多边形', curve: '曲线', rect: '矩形', circle: '圆形', ellipse: '椭圆', path: '路径' };
+    const TYPE_LETTER = { line: 'L', poly: 'P', curve: 'C', rect: 'R', circle: 'O', ellipse: 'E', path: 'D' };
+    const GEOM_KEYS = ['points', 'tangents', 'closed', 'contours', 'x', 'y', 'w', 'h', 'corner', 'cx', 'cy', 'r', 'rx', 'ry'];
 
     /* ================================================================ state */
     let doc = { W: 1024, H: 1024, bg: '#0d1315' };
@@ -486,7 +494,7 @@
         strokeEnabled: true, stroke: '#c2a66b', strokeWidth: defaultStrokeWidth(),
         cap: 'butt', join: 'miter', dash: '', opacity: 1,
         fillEnabled: false, fill: '#83b399', fillRule: 'evenodd', rotation: 0,
-        hex: false, mask: false, maskCount: 1
+        hex: false, mask: false, maskCount: 1, tangents: []
       }, patch);
     }
     function uniqueName(base, list) {
@@ -500,7 +508,7 @@
       if (l.type === 'circle') return { x: l.cx - l.r, y: l.cy - l.r, w: l.r * 2, h: l.r * 2 };
       if (l.type === 'ellipse') return { x: l.cx - l.rx, y: l.cy - l.ry, w: l.rx * 2, h: l.ry * 2 };
       let pts = [];
-      if (l.type === 'line' || l.type === 'poly') pts = l.points;
+      if (l.type === 'line' || l.type === 'poly' || l.type === 'curve') pts = l.points;
       else if (l.type === 'path') l.contours.forEach(c => { pts = pts.concat(c.points); });
       if (!pts.length) return { x: 0, y: 0, w: 0, h: 0 };
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -543,6 +551,105 @@
     function pathD(l) {
       return l.contours.map(c => c.points.map((p, i) => `${i ? 'L' : 'M'}${round2(p.x)} ${round2(p.y)}`).join(' ') + (c.closed ? 'Z' : '')).join(' ');
     }
+
+    /* ================================================================ N 点曲线
+       每个关键点自带一条“居中”的切线线段：线段中点 = 关键点。
+         角度 = 曲线在该点的切线方向（一阶导方向）
+         长度 = 该点的局部曲率半径 R（画布单位）：R 越大越平缓，R 越小越弯
+       段内用三次贝塞尔插值，按“半径 R + 弦长 c 的圆弧”取控制点偏移
+         d = 4/3 · R · tan(θ/4)，θ = 2·asin(c / 2R)   （经典圆弧→三次贝塞尔近似）
+       R 的下限是半个弦长（最多弯成半圆），避免尖点与打圈。                  */
+    function curveUnit(l, i) {
+      const t = l.tangents && l.tangents[i];
+      const a = t && Number.isFinite(Number(t.a)) ? Number(t.a) : 0;
+      const rad = a * Math.PI / 180;
+      return { x: Math.cos(rad), y: Math.sin(rad) };
+    }
+    function curveRadius(l, i) {           // 节点局部半径（切线段长度）
+      const t = l.tangents && l.tangents[i];
+      return t && Number.isFinite(Number(t.r)) ? Math.max(0, Number(t.r)) : 0;
+    }
+    function curveChord(l, i) {            // 相邻两段中较长的弦长 —— 半径下限的基准
+      const p = l.points || [], n = p.length;
+      if (n < 2) return 1;
+      const d = (a, b) => Math.hypot(p[b].x - p[a].x, p[b].y - p[a].y);
+      let c = 0;
+      if (i > 0) c = Math.max(c, d(i - 1, i));
+      if (i < n - 1) c = Math.max(c, d(i, i + 1));
+      if (l.closed && n >= 3) c = Math.max(c, d(n - 1, 0));
+      return Math.max(c, 0.001);
+    }
+    function curveArcOffset(R, c) {         // 半径 R、弦长 c 的圆弧 → 贝塞尔控制点偏移（初值）
+      const r = Math.max(R, c / 2);
+      const half = Math.asin(Math.min(1, c / (2 * r))) / 2;
+      return (4 / 3) * r * Math.tan(half);
+    }
+    // 反解每个节点的贝塞尔控制点偏移 D[i]，使该点起始段的曲率 = 1/R_i：
+    //   κ_i = |P' × P''| / |P'|³ = (2 / 3D_i²) · |u_i × (Δ − D_{i+1} u_{i+1})|
+    //   →  D_i² = (2R_i/3)·|A − D_{i+1}B|，A = u_i×Δ，B = u_i×u_{i+1}   （迭代求解，收敛极快）
+    function curveOffsets(l) {
+      const p = l.points || [], n = p.length;
+      if (n < 2) return [];
+      const closed = !!l.closed && n >= 3;
+      const u = [], R = [];
+      for (let i = 0; i < n; i++) { u.push(curveUnit(l, i)); R.push(Math.max(curveRadius(l, i), 1)); }
+      const D = [];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const c = Math.hypot(p[j].x - p[i].x, p[j].y - p[i].y) || 0.001;
+        D.push(curveArcOffset(R[i], c));
+      }
+      for (let it = 0; it < 16; it++) {
+        for (let i = 0; i < n; i++) {
+          let j, A, B, dn;
+          if (i < n - 1 || closed) {
+            j = (i + 1) % n;
+            A = u[i].x * (p[j].y - p[i].y) - u[i].y * (p[j].x - p[i].x);
+            B = u[i].x * u[j].y - u[i].y * u[j].x;
+            dn = D[j];
+          } else {
+            j = i - 1;
+            A = u[i].x * (p[i].y - p[j].y) - u[i].y * (p[i].x - p[j].x);
+            B = u[i].x * u[j].y - u[i].y * u[j].x;
+            dn = D[j];
+          }
+          const nd = Math.sqrt((2 * R[i] / 3) * Math.abs(A - dn * B));
+          if (Number.isFinite(nd) && nd > 0.01) D[i] = 0.2 * D[i] + 0.8 * nd;
+        }
+      }
+      return D;
+    }
+    function curveD(l) {
+      const p = l.points || [], n = p.length;
+      if (n < 2) return '';
+      const closed = !!l.closed && n >= 3;
+      const segs = closed ? n : n - 1;
+      const D = curveOffsets(l);
+      let d = `M${round2(p[0].x)} ${round2(p[0].y)}`;
+      for (let s = 0; s < segs; s++) {
+        const i = s, j = (s + 1) % n;
+        const u1 = curveUnit(l, i), u2 = curveUnit(l, j);
+        const m1 = D[i], m2 = D[j];
+        d += ` C${round2(p[i].x + u1.x * m1)} ${round2(p[i].y + u1.y * m1)} ${round2(p[j].x - u2.x * m2)} ${round2(p[j].y - u2.y * m2)} ${round2(p[j].x)} ${round2(p[j].y)}`;
+      }
+      return closed ? d + ' Z' : d;
+    }
+    // 依据关键点自动铺切线：方向取前后点连线；半径 R 取同一条连线的长度（Catmull-Rom 风格的温和弯曲）
+    function autoTangents(pts, closed) {
+      const n = pts.length, out = [];
+      for (let i = 0; i < n; i++) {
+        if (n < 2) { out.push({ a: 0, r: 0 }); continue; }
+        let prev, next;
+        if (closed && n >= 3) { prev = pts[(i - 1 + n) % n]; next = pts[(i + 1) % n]; }
+        else if (i === 0) { prev = pts[0]; next = pts[1]; }
+        else if (i === n - 1) { prev = pts[n - 2]; next = pts[n - 1]; }
+        else { prev = pts[i - 1]; next = pts[i + 1]; }
+        const dx = next.x - prev.x, dy = next.y - prev.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        out.push({ a: round2(Math.atan2(dy, dx) * 180 / Math.PI), r: round2(dist) });
+      }
+      return out;
+    }
     // Pointy-top hexagon inscribed in the box (x, y, w, h): vertical left/right edges, apex top & bottom.
     function hexPoints(x, y, w, h) {
       return [
@@ -570,6 +677,10 @@
         l.contours.forEach((c, ci) => c.points.forEach((pt, i) => { pt.x = X(src.contours[ci].points[i].x); pt.y = Y(src.contours[ci].points[i].y); }));
       } else {
         l.points.forEach((pt, i) => { pt.x = X(src.points[i].x); pt.y = Y(src.points[i].y); });
+        if (l.type === 'curve' && src.tangents) {
+          const k = (Math.abs(sx) + Math.abs(sy)) / 2;   // 切线力度随缩放等比变化
+          l.tangents = src.tangents.map(t => ({ a: t.a, r: round2(Math.max(0, t.r != null ? t.r : t.l) * k) }));
+        }
       }
     }
     // Mirror local geometry about its bounding-box centre line (axis 'h' = left/right, 'v' = up/down).
@@ -577,10 +688,14 @@
       const b = layerBounds(l);
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       const m = p => { if (axis === 'h') p.x = round2(2 * cx - p.x); else p.y = round2(2 * cy - p.y); };
-      if (l.type === 'line' || l.type === 'poly') l.points.forEach(m);
+      if (l.type === 'line' || l.type === 'poly' || l.type === 'curve') l.points.forEach(m);
       else if (l.type === 'path') l.contours.forEach(c => c.points.forEach(m));
       else if (l.type === 'rect') { if (axis === 'h') l.x = round2(2 * cx - (l.x + l.w)); else l.y = round2(2 * cy - (l.y + l.h)); }
       else if (l.type === 'circle' || l.type === 'ellipse') { if (axis === 'h') l.cx = round2(2 * cx - l.cx); else l.cy = round2(2 * cy - l.cy); }
+      if (l.type === 'curve' && l.tangents) {
+        // 镜像后切线方向跟着翻：左右镜像 a → 180-a，上下镜像 a → -a
+        l.tangents = l.tangents.map(t => ({ a: round2(axis === 'h' ? 180 - t.a : -t.a), r: t.r != null ? t.r : t.l }));
+      }
     }
     // On-screen flip. For a rotated layer: mirror local geometry, negate the rotation and mirror the
     // pivot (pv' = c + Rθ(c - pv)) so the rendered result is an exact world mirror of the old shape.
@@ -658,6 +773,8 @@
         node = svgNode('ellipse', { cx: round2(l.cx), cy: round2(l.cy), rx: round2(l.rx), ry: round2(l.ry) });
       } else if (l.type === 'path') {
         node = svgNode('path', { d: pathD(l) });
+      } else if (l.type === 'curve') {
+        node = svgNode('path', { d: curveD(l) });
       }
       if (!node) return null;
       if (forHit) {
@@ -679,14 +796,14 @@
           node.setAttribute('stroke-linecap', l.cap || 'butt');
         } else {
           node.setAttribute('fill', 'url(#patMaskZebra)');
-          if (l.type === 'path') node.setAttribute('fill-rule', l.fillRule);
+          if (l.type === 'path' || l.type === 'curve') node.setAttribute('fill-rule', l.fillRule);
           node.setAttribute('stroke', MASK_RED);
           node.setAttribute('stroke-width', round2(2.4 * unit));
           node.setAttribute('stroke-linejoin', 'round');
         }
       } else {
         node.setAttribute('fill', l.fillEnabled ? l.fill : 'none');
-        if (l.fillEnabled && l.type === 'path') node.setAttribute('fill-rule', l.fillRule);
+        if (l.fillEnabled && (l.type === 'path' || l.type === 'curve')) node.setAttribute('fill-rule', l.fillRule);
         if (l.strokeEnabled) {
           node.setAttribute('stroke', l.stroke);
           node.setAttribute('stroke-width', round2(l.strokeWidth));
@@ -738,6 +855,8 @@
         node = svgNode('ellipse', Object.assign({ cx: round2(l.cx), cy: round2(l.cy), rx: round2(l.rx), ry: round2(l.ry) }, fillAttrs));
       } else if (l.type === 'path') {
         node = svgNode('path', Object.assign({ d: pathD(l), 'fill-rule': l.fillRule || 'evenodd' }, fillAttrs));
+      } else if (l.type === 'curve') {
+        node = svgNode('path', Object.assign({ d: curveD(l), 'fill-rule': l.fillRule || 'evenodd' }, fillAttrs));
       }
       return node;
     }
@@ -794,6 +913,15 @@
           x: p.x, y: p.y, h: 'pt:' + i,
           endpoint: l.type === 'line' || i === 0 || i === l.points.length - 1
         }));
+      } else if (l.type === 'curve') {
+        // 关键点 + 居中切线段的两端（两端对称联动）
+        l.points.forEach((p, i) => {
+          out.push({ x: p.x, y: p.y, h: 'cv:' + i, endpoint: true });
+          const u = curveUnit(l, i);
+          const half = curveRadius(l, i) / 2;
+          out.push({ x: p.x + u.x * half, y: p.y + u.y * half, h: 'tg:' + i + ':1', kind: 'tangent' });
+          out.push({ x: p.x - u.x * half, y: p.y - u.y * half, h: 'tg:' + i + ':-1', kind: 'tangent' });
+        });
       } else if (l.type === 'path') {
         l.contours.forEach((c, ci) => c.points.forEach((p, i) => out.push({
           x: p.x, y: p.y, h: `cp:${ci}:${i}`,
@@ -837,12 +965,33 @@
           const hx = b.x + b.w / 2, hy = b.y - 26 * unit;
           g.append(svgNode('line', { class: 'rot-line', x1: round2(hx), y1: round2(b.y), x2: round2(hx), y2: round2(hy) }));
           g.append(svgNode('circle', { class: 'rot-handle', 'data-h': 'rot', cx: round2(hx), cy: round2(hy), r: round2(5 * unit) }));
+          if (l.type === 'curve') {
+            // 切线线段：中点即关键点
+            l.points.forEach((p, i) => {
+              const u = curveUnit(l, i);
+              const half = curveRadius(l, i) / 2;
+              g.append(svgNode('line', {
+                class: 'tangent-line',
+                x1: round2(p.x - u.x * half), y1: round2(p.y - u.y * half),
+                x2: round2(p.x + u.x * half), y2: round2(p.y + u.y * half)
+              }));
+            });
+          }
           for (const hd of layerHandles(l)) {
-            g.append(svgNode('circle', {
-              class: 'layer-handle' + (hd.endpoint ? ' endpoint' : ''),
-              'data-h': hd.h, cx: round2(hd.x), cy: round2(hd.y),
-              r: round2((hd.endpoint ? 4.6 : 4.0) * unit)
-            }));
+            if (hd.kind === 'tangent') {
+              const s = 6.4 * unit;
+              g.append(svgNode('rect', {
+                class: 'tangent-handle', 'data-h': hd.h,
+                x: round2(hd.x - s / 2), y: round2(hd.y - s / 2), width: round2(s), height: round2(s),
+                transform: `rotate(45 ${round2(hd.x)} ${round2(hd.y)})`
+              }));
+            } else {
+              g.append(svgNode('circle', {
+                class: 'layer-handle' + (hd.endpoint ? ' endpoint' : ''),
+                'data-h': hd.h, cx: round2(hd.x), cy: round2(hd.y),
+                r: round2((hd.endpoint ? 4.6 : 4.0) * unit)
+              }));
+            }
           }
           // bottom-right scale grip: sits just outside the selection box so it never collides with rect corner handles
           const sx0 = b.x + b.w + pad, sy0 = b.y + b.h + pad;
@@ -871,6 +1020,33 @@
         if (pts.length >= 2) draftRoot.append(mk('polyline', { points: ptsStr(pts) }));
         const first = draft.pts[0];
         const canClose = draft.pts.length >= 3 && draft.cur && Math.hypot(draft.cur.x - first.x, draft.cur.y - first.y) <= 9 * unit;
+        draft.pts.forEach((p, i) => {
+          draftRoot.append(svgNode('circle', {
+            cx: round2(p.x), cy: round2(p.y), r: round2(4.2 * unit),
+            fill: i === 0 ? (canClose ? '#83b399' : '#ead18c') : '#10191b',
+            stroke: '#ead18c', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke'
+          }));
+        });
+        if (canClose) draftRoot.append(svgNode('circle', { cx: round2(first.x), cy: round2(first.y), r: round2(10 * unit), fill: 'none', stroke: '#83b399', 'stroke-width': 1.5, 'vector-effect': 'non-scaling-stroke' }));
+        return;
+      }
+      if (draft.tool === 'curve') {
+        const pts = draft.pts.concat(draft.cur ? [draft.cur] : []);
+        const first = draft.pts[0];
+        const canClose = draft.pts.length >= 3 && draft.cur && Math.hypot(draft.cur.x - first.x, draft.cur.y - first.y) <= 9 * unit;
+        if (pts.length >= 2) {
+          const preview = { points: pts, tangents: autoTangents(pts, false), closed: false };
+          draftRoot.append(mk('path', { d: curveD(preview) }));
+          pts.forEach((p, i) => {
+            const u = curveUnit(preview, i);
+            const half = curveRadius(preview, i) / 2;
+            draftRoot.append(svgNode('line', {
+              class: 'tangent-line',
+              x1: round2(p.x - u.x * half), y1: round2(p.y - u.y * half),
+              x2: round2(p.x + u.x * half), y2: round2(p.y + u.y * half)
+            }));
+          });
+        }
         draft.pts.forEach((p, i) => {
           draftRoot.append(svgNode('circle', {
             cx: round2(p.x), cy: round2(p.y), r: round2(4.2 * unit),
@@ -1019,6 +1195,25 @@
       const dis = l.locked ? ' disabled' : '';
       if (l.type === 'line') return l.points.map((p, i) => pointRow('P' + i, p.x, p.y, `data-pt="${i}"${dis}`)).join('');
       if (l.type === 'poly') return `<div class="points-box">${l.points.map((p, i) => pointRow('P' + i, p.x, p.y, `data-pt="${i}"${dis}`)).join('')}</div>`;
+      if (l.type === 'curve') {
+        const rows = l.points.map((p, i) => {
+          const tg = (l.tangents && l.tangents[i]) || { a: 0, r: 0 };
+          return `<div class="curve-node">
+            <div class="point-row"><span class="point-label">P${i}</span>
+              <input class="number" type="number" step="any" data-pt="${i}" data-axis="x" value="${round2(p.x)}"${dis} aria-label="P${i} X">
+              <input class="number" type="number" step="any" data-pt="${i}" data-axis="y" value="${round2(p.y)}"${dis} aria-label="P${i} Y">
+            </div>
+            <div class="point-row"><span class="point-label">切线</span>
+              <input class="number" type="number" step="1" data-ti="${i}" data-tprop="a" value="${round2(tg.a)}"${dis} aria-label="P${i} 切线角度">
+              <input class="number" type="number" step="1" data-ti="${i}" data-tprop="r" value="${round2(tg.r != null ? tg.r : tg.l)}"${dis} aria-label="P${i} 切线半径">
+            </div>
+          </div>`;
+        }).join('');
+        return `<label class="check sec-toggle"><input type="checkbox" data-prop="closed"${l.closed ? ' checked' : ''}${dis}><span>闭合曲线 <span class="hint-inline">首尾相连</span></span></label>
+          <div class="points-box">${rows}</div>
+          <button class="btn" type="button" data-act="recalcTangents" style="width:100%;margin-bottom:8px">按关键点重算切线</button>
+          <div class="geom-hint">每行：上 = 关键点坐标，下 = 切线（角度 ° = 该点切线方向；曲率半径 R = 该点起始段的实际曲率半径，线段中点即关键点）。R 越大越平缓，R 越小越弯（可压到很小 → 近似尖角）。</div>`;
+      }
       if (l.type === 'path') return l.contours.map((c, ci) => `<div class="contour-title">轮廓 ${ci + 1} · ${c.points.length} 点${c.closed ? ' · 闭合' : ''}</div><div class="points-box">${c.points.map((p, i) => pointRow('P' + i, p.x, p.y, `data-cp="${ci}:${i}"${dis}`)).join('')}</div>`).join('');
       if (l.type === 'rect') return `<div class="field-grid">${numberField('X', 'x', l.x, 1, dis)}${numberField('Y', 'y', l.y, 1, dis)}${numberField('宽度', 'w', l.w, 1, dis + ' min="0.5"')}${numberField('高度', 'h', l.h, 1, dis + ' min="0.5"')}${numberField('圆角', 'corner', l.corner || 0, 1, dis + ' min="0"')}</div>`;
       if (l.type === 'circle') return `<div class="field-grid">${numberField('中心 X', 'cx', l.cx, 1, dis)}${numberField('中心 Y', 'cy', l.cy, 1, dis)}${numberField('半径', 'r', l.r, 1, dis + ' min="0.5"')}</div>`;
@@ -1038,7 +1233,8 @@
       }
       const dis = l.locked ? ' disabled' : '';
       const widthMax = Math.max(64, Math.round(Math.max(doc.W, doc.H) / 6));
-      const polyInfo = l.type === 'poly' ? `<div class="field-label" style="margin-bottom:6px">${l.points.length} 个顶点 · ${l.closed ? '闭合' : '开放'}</div>` : '';
+      const polyInfo = l.type === 'poly' ? `<div class="field-label" style="margin-bottom:6px">${l.points.length} 个顶点 · ${l.closed ? '闭合' : '开放'}</div>`
+        : l.type === 'curve' ? `<div class="field-label" style="margin-bottom:6px">${l.points.length} 个关键点 · ${l.closed ? '闭合' : '开放'} · 每点一条居中切线段</div>` : '';
       const belowCount = layers.indexOf(l);
       const maskMax = Math.max(1, belowCount);
       const maskSel = l.mask ? clamp(Math.round(l.maskCount || 1), 1, maskMax) : 1;
@@ -1084,7 +1280,7 @@
             <label class="check sec-toggle"><input type="checkbox" data-prop="fillEnabled"${l.fillEnabled ? ' checked' : ''}><span>启用填充</span></label>
             <div class="field-grid">
               <label class="field"><span class="field-label">填充颜色</span><input type="color" data-prop="fill" value="${esc(l.fill)}"></label>
-              ${l.type === 'path' ? `<label class="field"><span class="field-label">填充规则</span><select class="select" data-prop="fillRule"><option value="evenodd"${l.fillRule === 'evenodd' ? ' selected' : ''}>evenodd 挖空</option><option value="nonzero"${l.fillRule === 'nonzero' ? ' selected' : ''}>nonzero 实心</option></select></label>` : ''}
+              ${(l.type === 'path' || l.type === 'curve') ? `<label class="field"><span class="field-label">填充规则</span><select class="select" data-prop="fillRule"><option value="evenodd"${l.fillRule === 'evenodd' ? ' selected' : ''}>evenodd 挖空</option><option value="nonzero"${l.fillRule === 'nonzero' ? ' selected' : ''}>nonzero 实心</option></select></label>` : ''}
             </div>
           </section>
           ${maskSection}
@@ -1092,7 +1288,7 @@
             <div class="field-title">几何</div>
             ${polyInfo}
             ${geometryHtml(l)}
-            <div class="geom-hint">拖拽画布上的控制点编辑端点 · 按住 <b>Ctrl</b> 拖动端点：方向锁定、只调长度；指针转开则以 <b>15°</b> 步进旋转（0° 即保持原方向）${l.hex ? ' · <b>六边形</b>按住 <b>Ctrl</b> 拖端点时对顶点绕中心镜像，保持平行六边形' : ''}<br>拖选中框<b>右下角方块</b>缩放（按住 <b>Ctrl</b> 等比）· 画布上第一次按下只选中，再按一次才可拖动 · <b>Ctrl+点击</b>多选 · <b>Ctrl+←/→</b> 左右翻转 · <b>Ctrl+↑/↓</b> 上下翻转</div>
+            <div class="geom-hint">拖拽画布上的控制点编辑端点 · 按住 <b>Ctrl</b> 拖动端点：方向锁定、只调长度；指针转开则以 <b>15°</b> 步进旋转（0° 即保持原方向）${l.hex ? ' · <b>六边形</b>按住 <b>Ctrl</b> 拖端点时对顶点绕中心镜像，保持平行六边形' : ''}${l.type === 'curve' ? ' · <b>曲线</b>：拖关键点两侧的<b>菱形切线手柄</b>——角度改切线方向，长度改曲率半径 R（Ctrl 保持方向只调半径，Shift 15° 吸附方向）' : ''}<br>拖选中框<b>右下角方块</b>缩放（按住 <b>Ctrl</b> 等比）· 画布上第一次按下只选中，再按一次才可拖动 · <b>Ctrl+点击</b>多选 · <b>Ctrl+←/→</b> 左右翻转 · <b>Ctrl+↑/↓</b> 上下翻转</div>
           </section>
         </fieldset>`;
       $('undoBtn').disabled = !history.length;
@@ -1115,6 +1311,7 @@
       select: '点击元素选中，再按一次拖动 · Ctrl+点击多选 · 拖端点（Ctrl：保持方向调长度，六边形保持平行）· 拖框右下角缩放（Ctrl 等比）· 拖旋转手柄旋转 · Ctrl+←/→ 左右翻转，Ctrl+↑/↓ 上下翻转',
       line: '直线：按住拖动绘制 · 按住 Shift 以 15° 吸附方向',
       poly: '折线：单击逐点绘制 · 双击或 Enter 结束 · 点击起点闭合 · Shift 15° 吸附 · Esc 取消',
+      curve: 'N 点曲线：单击逐点放关键点 · 双击 / Enter 结束 · 点击起点闭合 · 每个关键点带一条居中切线段（角度 = 切线方向，长度 = 曲率半径 R，越大越平缓）· Esc 取消',
       rect: '矩形：按住拖动绘制 · Shift 画正方形',
       ellipse: '椭圆 / 圆：按住拖动绘制 · Shift 画正圆',
       triangle: '三角形：按住拖动绘制外接框',
@@ -1238,6 +1435,41 @@
       status(isClosed ? '已创建闭合多边形 · 可在右侧调整填充 / 描边 / 端点' : '已创建折线 · 可拖拽端点编辑（Ctrl 保持方向调长度）');
     }
 
+    /* ================================================================ drawing: N-point curve */
+    function addCurvePoint(p, e) {
+      const unit = viewUnit();
+      if (!draft) draft = { tool: 'curve', pts: [], cur: { x: p.x, y: p.y } };
+      let pt = { x: snapV(p.x), y: snapV(p.y) };
+      if (e.shiftKey && draft.pts.length) pt = constrainAngleFrom(draft.pts[draft.pts.length - 1], p);
+      const first = draft.pts[0];
+      if (draft.pts.length >= 3 && first && Math.hypot(pt.x - first.x, pt.y - first.y) <= 9 * unit) { finishCurve(true); return; }
+      const last = draft.pts[draft.pts.length - 1];
+      if (last && Math.hypot(pt.x - last.x, pt.y - last.y) <= 1.2 * unit) { draft.cur = pt; renderDraft(); return; }
+      draft.pts.push(pt); draft.cur = pt;
+      renderDraft();
+      status(`曲线：已 ${draft.pts.length} 个关键点 · 单击继续 · 双击 / Enter 结束 · 点击起点闭合 · Shift 15° 吸附 · Esc 取消`);
+    }
+    function finishCurve(closed) {
+      const d = draft; draft = null; drag = null; draftRoot.replaceChildren();
+      if (!d || d.tool !== 'curve') { setTool('select'); return; }
+      let pts = d.pts.slice();
+      if (closed && pts.length >= 4) {
+        const f = pts[0], last = pts[pts.length - 1];
+        if (Math.hypot(last.x - f.x, last.y - f.y) < 0.75) pts.pop();
+      }
+      const isClosed = !!closed && pts.length >= 3;
+      if (pts.length < 2) { setTool('select'); toast('曲线至少需要两个关键点'); return; }
+      const tangents = autoTangents(pts, isClosed);
+      mutate(() => {
+        const l = makeLayer('curve', { points: pts.map(p => ({ x: p.x, y: p.y })), tangents, closed: isClosed });
+        l.name = uniqueName(isClosed ? '闭合曲线' : '曲线', layers);
+        layers.push(l); selectOnly(l.id);
+      });
+      setTool('select');
+      status(isClosed ? '已创建闭合曲线 · 拖动关键点两侧的切线段：角度改切线方向，长度改曲率半径 R（越大越平缓）'
+                     : '已创建曲线 · 拖动关键点两侧的切线段：角度改切线方向，长度改曲率半径 R（越大越平缓）');
+    }
+
     /* ================================================================ pointer interactions */
     function releasePointer(e) { if (e && editor.hasPointerCapture && editor.hasPointerCapture(e.pointerId)) editor.releasePointerCapture(e.pointerId); }
     function buildHandleDrag(h, l, p) {
@@ -1266,6 +1498,7 @@
       if (e.button !== 0) return;
       const p = eventDoc(e);
       if (tool === 'poly') { addPolyPoint(p, e); e.preventDefault(); return; }
+      if (tool === 'curve') { addCurvePoint(p, e); e.preventDefault(); return; }
       if (tool !== 'select') { startDraft(e, p); e.preventDefault(); return; }
 
       // select mode
@@ -1376,6 +1609,13 @@
           renderDraft();
           return;
         }
+        if (draft.tool === 'curve') {
+          let cur = { x: snapV(p.x), y: snapV(p.y) };
+          if (e.shiftKey && draft.pts.length) cur = constrainAngleFrom(draft.pts[draft.pts.length - 1], p);
+          draft.cur = cur;
+          renderDraft();
+          return;
+        }
         if (drag && drag.kind === 'draft') { updateDraftDrag(p, e); renderDraft(); }
         return;
       }
@@ -1441,6 +1681,33 @@
             const n = c.points.length; const ai = i > 0 ? i - 1 : (c.closed ? n - 1 : Math.min(1, n - 1)); anchor = c.points[ai];
           }
           if (target && anchor) applyVertex(target, anchor, local, e, drag);
+        } else if (kind === 'cv') {
+          // 拖关键点：位置随指针走，切线方向与力度保持不变
+          const i = Number(parts[1]);
+          const pt = l.points && l.points[i];
+          if (!pt) return;
+          pt.x = snapV(local.x); pt.y = snapV(local.y);
+          status(`关键点 P${i + 1} · X ${round2(pt.x)} · Y ${round2(pt.y)}（切线方向 / 力度不变）`);
+        } else if (kind === 'tg') {
+          // 拖切线段端点：角度 = 切线方向，长度 = 局部曲率半径 R（线段中点始终是关键点）
+          const i = Number(parts[1]);
+          const node = l.points && l.points[i], tg = l.tangents && l.tangents[i];
+          if (!node || !tg) return;
+          const dx = local.x - node.x, dy = local.y - node.y;
+          const dist = Math.hypot(dx, dy);
+          const ctrl = e.ctrlKey || e.metaKey;
+          let ang = tg.a;
+          if (!ctrl) {
+            ang = Math.atan2(dy, dx) * 180 / Math.PI;
+            if (e.shiftKey) ang = Math.round(ang / 15) * 15;
+          }
+          const minR = 1;                      // 半径下限（可以很小 → 该点接近尖角）
+          const want = dist * 2;                // 线段居中 → 半径 = 指针距离 × 2
+          const R = Math.max(minR, want);
+          tg.a = round2(((ang % 360) + 360) % 360);
+          tg.r = round2(R);
+          status(`切线 P${i + 1} · 方向 ${round2(tg.a)}° · 曲率半径 R ${round2(tg.r)}`
+            + (ctrl ? ' · 保持方向只调半径' : ' · Shift 15° 吸附方向'));
         } else if (kind === 'rc') {
           const k = Number(parts[1]);
           const fx = (k === 0 || k === 3) ? l.x + l.w : l.x;
@@ -1487,6 +1754,7 @@
     editor.addEventListener('pointercancel', endPointer);
     editor.addEventListener('dblclick', e => {
       if (tool === 'poly' && draft) { finishPoly(false); e.preventDefault(); }
+      else if (tool === 'curve' && draft) { finishCurve(false); e.preventDefault(); }
     });
 
     canvasWrap.addEventListener('wheel', e => {
@@ -1709,6 +1977,15 @@
         mutate(() => { c.points[i][axis] = round2(v); });
         return;
       }
+      if (el.dataset.ti !== undefined) {
+        const i = Number(el.dataset.ti), prop = el.dataset.tprop, v = Number(el.value);
+        if (!Number.isFinite(v) || !l.tangents || !l.tangents[i]) { render(); return; }
+        mutate(() => {
+          if (prop === 'a') l.tangents[i].a = round2(((v % 360) + 360) % 360);
+          else l.tangents[i].r = Math.max(0, round2(v));
+        });
+        return;
+      }
       const prop = el.dataset.prop;
       if (!prop) return;
       if (el.type === 'color' || el.type === 'range') {
@@ -1726,6 +2003,14 @@
       mutate(() => applyPropInput(el, l));
     });
     $('inspectorBody').addEventListener('click', e => {
+      const recalc = e.target.closest('[data-act="recalcTangents"]');
+      if (recalc) {
+        const l = selected();
+        if (!l || l.locked || l.type !== 'curve') return;
+        mutate(() => { l.tangents = autoTangents(l.points, !!l.closed); });
+        toast('已按关键点重算切线');
+        return;
+      }
       const btn = e.target.closest('[data-cap]');
       if (!btn) return;
       const l = selected();
@@ -1840,6 +2125,8 @@
       push('line', { name: '横轴线', points: [{ x: 112, y: 512 }, { x: 912, y: 512 }], stroke: '#ead18c', strokeWidth: 10, cap: 'butt' });
       push('circle', { name: '核心点', cx: 512, cy: 512, r: 46, fillEnabled: true, fill: '#c2a66b', strokeEnabled: false });
       push('poly', { name: '蚀刻折线', closed: false, points: [{ x: 352, y: 748 }, { x: 420, y: 696 }, { x: 488, y: 748 }, { x: 556, y: 696 }, { x: 624, y: 748 }, { x: 692, y: 696 }], stroke: '#83b399', strokeWidth: 12, cap: 'round', join: 'round' });
+      const cpts = [{ x: 168, y: 862 }, { x: 336, y: 706 }, { x: 512, y: 880 }, { x: 690, y: 712 }, { x: 876, y: 828 }];
+      push('curve', { name: '样条曲线', closed: false, points: cpts, tangents: autoTangents(cpts, false), stroke: '#7fb6cc', strokeWidth: 12, cap: 'round', join: 'round' });
       selectOnly(tri.id);
     }
     $('sampleBtn').addEventListener('click', () => {
@@ -1860,7 +2147,7 @@
     /* ================================================================ SVG export */
     function exportStyle(l) {
       const parts = [`fill="${l.fillEnabled ? l.fill : 'none'}"`];
-      if (l.fillEnabled && l.type === 'path') parts.push(`fill-rule="${l.fillRule}"`);
+      if (l.fillEnabled && (l.type === 'path' || l.type === 'curve')) parts.push(`fill-rule="${l.fillRule}"`);
       if (l.strokeEnabled) {
         parts.push(`stroke="${l.stroke}"`, `stroke-width="${round2(l.strokeWidth)}"`, `stroke-linecap="${l.cap}"`, `stroke-linejoin="${l.join}"`);
         if (l.join === 'miter') parts.push('stroke-miterlimit="20"');
@@ -1884,6 +2171,14 @@
         geom = `<ellipse cx="${round2(l.cx)}" cy="${round2(l.cy)}" rx="${round2(l.rx)}" ry="${round2(l.ry)}"`;
       } else if (l.type === 'path') {
         geom = `<path d="${pathD(l)}"`;
+      } else if (l.type === 'curve') {
+        // 关键点 + 切线随文件一起保存，重新导入仍是可编辑曲线
+        const payload = encodeURIComponent(JSON.stringify({
+          p: l.points.map(p => [round2(p.x), round2(p.y)]),
+          t: (l.tangents || []).map(t => [round2(t.a), round2(t.r != null ? t.r : t.l)]),
+          c: !!l.closed
+        }));
+        geom = `<path d="${curveD(l)}" data-wb-shape="curve" data-wb-curve="${payload}"`;
       }
       const attrs = [`id="${esc(l.id)}"`, `data-name="${esc(l.name)}"`];
       if (l.type === 'poly' && l.hex && l.closed) attrs.push('data-wb-shape="hex"');
@@ -1901,6 +2196,7 @@
       else if (l.type === 'circle') g = `<circle cx="${round2(l.cx)}" cy="${round2(l.cy)}" r="${round2(l.r)}" fill="#000000"/>`;
       else if (l.type === 'ellipse') g = `<ellipse cx="${round2(l.cx)}" cy="${round2(l.cy)}" rx="${round2(l.rx)}" ry="${round2(l.ry)}" fill="#000000"/>`;
       else if (l.type === 'path') g = `<path d="${pathD(l)}" fill="#000000" fill-rule="${l.fillRule || 'evenodd'}"/>`;
+      else if (l.type === 'curve') g = `<path d="${curveD(l)}" fill="#000000" fill-rule="${l.fillRule || 'evenodd'}"/>`;
       return g ? `<g${tr}>${g}</g>` : '';
     }
     function svgMarkup() {
@@ -2299,12 +2595,29 @@
           }
         }
       } else if (tag === 'path') {
-        const d = el.getAttribute('d') || '';
-        let contours;
-        try { contours = parsePathData(d); } catch (err) { ctx.stats.badPath++; return null; }
-        contours = contours.map(c => ({ points: c.pts.map(([px, py]) => P(px, py)), closed: c.closed })).filter(c => c.points.length >= 2);
-        if (contours.length === 1) layer = makeLayer('poly', Object.assign(base, { name, points: contours[0].points, closed: contours[0].closed }));
-        else if (contours.length > 1) layer = makeLayer('path', Object.assign(base, { name, contours }));
+        const shape = el.getAttribute('data-wb-shape');
+        const raw = el.getAttribute('data-wb-curve');
+        if (shape === 'curve' && raw) {
+          try {
+            const data = JSON.parse(decodeURIComponent(raw));
+            const pts = (data.p || []).map(([px, py]) => P(px, py));
+            if (pts.length >= 2) {
+              const sim = similarityOf(ctm);
+              const rot = sim ? sim.angle : 0, scl = sim ? sim.s : 1;
+              const tgs = (data.t || []).map(([a, l]) => ({ a: round2(a + rot), l: round2(Math.max(0, l) * scl) }));
+              const tangents = pts.length === tgs.length ? tgs : autoTangents(pts, !!data.c);
+              layer = makeLayer('curve', Object.assign(base, { name, points: pts, tangents, closed: !!data.c }));
+            }
+          } catch (_) { layer = null; }
+        }
+        if (!layer) {
+          const d = el.getAttribute('d') || '';
+          let contours;
+          try { contours = parsePathData(d); } catch (err) { ctx.stats.badPath++; return null; }
+          contours = contours.map(c => ({ points: c.pts.map(([px, py]) => P(px, py)), closed: c.closed })).filter(c => c.points.length >= 2);
+          if (contours.length === 1) layer = makeLayer('poly', Object.assign(base, { name, points: contours[0].points, closed: contours[0].closed }));
+          else if (contours.length > 1) layer = makeLayer('path', Object.assign(base, { name, contours }));
+        }
       }
       if (layer && s.gradfill) ctx.stats.gradFill++;
       if (layer && !layer.strokeEnabled && !layer.fillEnabled) return null;
@@ -2496,7 +2809,7 @@
       }
       if (ctrl || e.altKey) return;
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (tool === 'poly' && draft) {
+        if ((tool === 'poly' || tool === 'curve') && draft) {
           if (draft.pts.length) draft.pts.pop(); else draft = null;
           renderDraft(); e.preventDefault(); return;
         }
@@ -2511,6 +2824,7 @@
       }
       if (e.key === 'Enter') {
         if (tool === 'poly' && draft) { e.preventDefault(); finishPoly(false); }
+        else if (tool === 'curve' && draft) { e.preventDefault(); finishCurve(false); }
         return;
       }
       if (e.key.startsWith('Arrow') && selected() && tool === 'select') {
@@ -2524,7 +2838,7 @@
         return;
       }
       if (key === 'c' && !ctrl) { openCodeModal(); return; }
-      const map = { v: 'select', l: 'line', p: 'poly', r: 'rect', e: 'ellipse', t: 'triangle', h: 'hex' };
+      const map = { v: 'select', l: 'line', p: 'poly', k: 'curve', r: 'rect', e: 'ellipse', t: 'triangle', h: 'hex' };
       if (map[key] && !ctrl) setTool(map[key]);
     });
     document.addEventListener('keyup', e => {
@@ -2535,7 +2849,7 @@
     /* ================================================================ restore / init */
     function normalizeLayer(raw) {
       if (!raw || typeof raw !== 'object') return null;
-      const types = ['line', 'poly', 'rect', 'circle', 'ellipse', 'path'];
+      const types = ['line', 'poly', 'curve', 'rect', 'circle', 'ellipse', 'path'];
       if (!types.includes(raw.type)) return null;
       const type = raw.type;
       const l = makeLayer(type, {});
@@ -2564,6 +2878,13 @@
         if (!Array.isArray(raw.points) || raw.points.length < 2) return null;
         l.points = (type === 'line' ? raw.points.slice(0, 2) : raw.points).map(pt);
         l.closed = type === 'poly' && raw.closed === true;
+      } else if (type === 'curve') {
+        if (!Array.isArray(raw.points) || raw.points.length < 2) return null;
+        l.points = raw.points.map(pt);
+        l.closed = raw.closed === true;
+        const tgs = Array.isArray(raw.tangents) ? raw.tangents : [];
+        const usable = tgs.length === l.points.length && tgs.every(t => t && Number.isFinite(Number(t.a)) && Number.isFinite(Number(t.r != null ? t.r : t.l)));
+        l.tangents = usable ? tgs.map(t => ({ a: round2(Number(t.a)), r: Math.max(0, round2(Number(t.r != null ? t.r : t.l))) })) : autoTangents(l.points, l.closed);
       } else if (type === 'path') {
         if (!Array.isArray(raw.contours) || !raw.contours.length) return null;
         l.contours = raw.contours.map(c => ({ points: (Array.isArray(c && c.points) ? c.points : []).map(pt), closed: !!(c && c.closed) })).filter(c => c.points.length >= 2);
@@ -2624,6 +2945,7 @@
       importSvgText,
       loadSvgImport,
       undo, redo,
+      curveD, curveRadius, curveArcOffset, curveChord, curveOffsets, curveUnit, autoTangents,
       docToClient(x, y) { const pt = editor.createSVGPoint(); pt.x = x; pt.y = y; const p = pt.matrixTransform(editor.getScreenCTM()); return { x: p.x, y: p.y }; },
       fitView
     };

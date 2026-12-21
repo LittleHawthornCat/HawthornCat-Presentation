@@ -9,6 +9,7 @@
             padding: 20px 20px;
             height: 100dvh;
             width: 100dvw;
+            background-color: #F2EFE8;
             box-sizing: border-box;
             font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 
@@ -16,6 +17,41 @@
             flex-direction: column;
             justify-content: center;
             align-items: center;
+        }
+
+        /*大卡片*/
+        .board-container{
+            box-sizing: border-box;
+            width: 100%;
+            min-height: 600px;
+
+            padding: 20px 20px 20px 20px;
+
+            background-color: #FEFEFE;
+
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .card-introduce {
+            margin-bottom: 20px;
+            padding: 14px;
+            background-color: rgb(242, 251, 222);
+            
+            border: 1px solid rgb(123, 42, 85); 
+            border-radius: 14px;
+
+            font-size: 16px;
+            color: #3c0000;
+            
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.15); 
+            box-shadow: 4px 4px 8px rgba(0, 0, 0, 0.15); 
         }
 
         .piano{
@@ -37,7 +73,7 @@
             /* 宽度由 JS 设置 */
             height: 100%;
             background: #fff;
-            border: 1px solid #333;
+            border: 2px solid #333;
             border-radius: 0 0 5px 5px;     /* 下圆角 */
             display: flex;
             align-items: flex-end;
@@ -101,13 +137,22 @@
     </style>
 </head>
 <body>
-    <h1>快来看看你的绝对音感有多好吧！</h1>
-    <p>作者：26朱恩正</p>
-    <p>规则介绍：共 10 道题，满分 100 分，每题 10 分。每题播放一个音符，按下你听到的琴键作答，每题只计第一次按键；开始前可以随意弹奏。按中目标音得满分；按错按音高距离给分：相差 1 个半音得 9 分，2 个半音得 6 分，3 个半音得 1 分，4 个半音及以上不得分。目标音的高八度或低八度同名音也有效，最高 6 分：相差 1 个半音得 5 分，2 个半音得 2 分，3 个半音及以上不得分。</p>
-    <div class="piano" id="piano"></div>
+    <div class="board-container">
+        <h1>快来看看你的绝对音感有多好吧！</h1>
+        <p><small>作者：26朱恩正</small></p>
 
-    <button class="btn-start">开始</button>
-    <div class="card-score">得分：0</div>
+        <div class="card-introduce">
+            <strong>规则介绍</strong>：共 10 道题，满分 100 分，每题 10 分。每题播放一个音，按下作答；开始前可以随意弹奏。<br>
+            按中目标音得满分，相差 1 个半音得 9 分，2 个半音得 6 分，3 个半音得 1 分。<br>
+            目标音的高八度或低八度同名音也有效，最高 6 分：相差 1 个半音得 5 分，2 个半音得 2 分。
+        </div>
+
+        <div class="piano" id="piano"></div>
+
+        <button class="btn-start">开始</button>
+        <div class="card-score">得分：0</div>
+    </div>
+
 
     <script>
         // ===1. 基本常量===

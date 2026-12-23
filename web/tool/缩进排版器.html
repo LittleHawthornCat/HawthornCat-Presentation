@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>段首缩进转换器 · 两个全角空格</title>
+<style>
+  :root{
+    --bg:#f4f6f9;
+    --panel:#ffffff;
+    --border:#e3e7ee;
+    --text:#1f2328;
+    --muted:#6b7280;
+    --accent:#2563eb;
+    --accent-hover:#1d4ed8;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",
+                "Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    display:flex;
+    flex-direction:column;
+  }
+  header{
+    padding:14px 20px;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  header h1{
+    font-size:16px;
+    margin:0;
+    font-weight:600;
+  }
+  header .sub{
+    font-size:12px;
+    color:var(--muted);
+  }
+  .panes{
+    flex:1;
+    display:flex;
+    gap:14px;
+    padding:14px 20px 20px;
+    min-height:0;
+  }
+  .pane{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    overflow:hidden;
+    box-shadow:0 1px 2px rgba(16,24,40,.04);
+  }
+  .pane-head{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:8px 12px;
+    border-bottom:1px solid var(--border);
+    background:#fafbfc;
+    font-size:13px;
+    font-weight:600;
+    color:#374151;
+  }
+  .pane-head .tools{display:flex;align-items:center;gap:8px;}
+  .stat{font-size:12px;color:var(--muted);font-weight:400;}
+  textarea{
+    flex:1;
+    width:100%;
+    border:0;
+    outline:none;
+    resize:none;
+    padding:12px 14px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"PingFang SC","Microsoft YaHei",monospace;
+    font-size:14px;
+    line-height:1.8;
+    color:var(--text);
+    background:var(--panel);
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  #output{background:#fbfcfe;}
+  button{
+    font:inherit;
+    font-size:12px;
+    font-weight:500;
+    padding:5px 12px;
+    border-radius:6px;
+    border:1px solid var(--border);
+    background:#fff;
+    color:#374151;
+    cursor:pointer;
+    transition:.15s;
+  }
+  button:hover{background:#f3f4f6;}
+  button.primary{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#fff;
+  }
+  button.primary:hover{background:var(--accent-hover);}
+  footer{
+    padding:10px 20px 16px;
+    font-size:12px;
+    color:var(--muted);
+    line-height:1.7;
+  }
+  footer code{
+    background:#eef1f6;
+    padding:1px 5px;
+    border-radius:4px;
+    font-size:11px;
+  }
+  @media (max-width:760px){
+    .panes{flex-direction:column;padding:12px;}
+    .pane{min-height:42vh;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>段首缩进转换器</h1>
+  <span class="sub">自动为每个段落开头添加两个全角空格（　　），跳过 Markdown 结构</span>
+</header>
+
+<div class="panes">
+  <section class="pane">
+    <div class="pane-head">
+      <span>原文（粘贴 / 输入）</span>
+      <div class="tools">
+        <span class="stat" id="statIn"></span>
+        <button id="clearBtn">清空</button>
+      </div>
+    </div>
+    <textarea id="input" spellcheck="false" placeholder="在此粘贴文本，转换结果会实时显示在右侧……"></textarea>
+  </section>
+
+  <section class="pane">
+    <div class="pane-head">
+      <span>转换结果</span>
+      <div class="tools">
+        <span class="stat" id="statOut"></span>
+        <button id="copyBtn" class="primary">复制结果</button>
+      </div>
+    </div>
+    <textarea id="output" spellcheck="false" readonly placeholder="结果将显示在这里……"></textarea>
+  </section>
+</div>
+
+<footer>
+  不处理的行：标题（<code>#</code> <code>##</code> <code>###</code>）、引用（<code>&gt;</code>）、
+  列表（<code>-</code> <code>*</code> <code>+</code> <code>1.</code>）、代码块（``` / ~~~ / 四空格缩进）、
+  表格（<code>|</code>）、分隔线（<code>---</code>）、链接与脚注定义，以及已经以两个全角空格开头的行。
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  const INDENT = '\u3000\u3000'; // 两个全角空格
+
+  const inputEl  = document.getElementById('input');
+  const outputEl = document.getElementById('output');
+  const statIn   = document.getElementById('statIn');
+  const statOut  = document.getElementById('statOut');
+  const copyBtn  = document.getElementById('copyBtn');
+  const clearBtn = document.getElementById('clearBtn');
+
+  /**
+   * 判断该行是否属于「不应加缩进」的 Markdown / 特殊结构
+   * 返回 true 表示原样保留
+   */
+  function shouldKeep(line) {
+    const t = line.trim();
+
+    // 空行
+    if (t === '') return true;
+
+    // 已经以两个全角空格开头
+    if (/^\u3000\u3000/.test(line)) return true;
+
+    // ATX 标题：# ~ ######
+    if (/^ {0,3}#{1,6}(?:[ \t]|$)/.test(line)) return true;
+
+    // 引用 >
+    if (/^ {0,3}>/.test(line)) return true;
+
+    // 无序 / 有序列表
+    if (/^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]+/.test(line)) return true;
+
+    // 分隔线 --- *** ___
+    if (/^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line)) return true;
+
+    // 表格行
+    if (/^ {0,3}\|/.test(line)) return true;
+
+    // 链接引用定义 [id]: url  以及脚注定义 [^id]: ...
+    if (/^ {0,3}\[[^\]]+\]:/.test(line)) return true;
+
+    // 缩进式代码块（4 空格 或 Tab 开头）
+    if (/^(?: {4}|\t)/.test(line)) return true;
+
+    return false;
+  }
+
+  /**
+   * 主转换函数
+   */
+  function convert(text) {
+    const lines = text.split(/\r?\n/);
+    const out = [];
+
+    let inFence = false;      // 是否处于代码块围栏中
+    let fenceChar = '';       // ` 或 ~
+
+    for (const line of lines) {
+      // 1. 代码围栏切换检测
+      const fenceMatch = line.match(/^ {0,3}(`{3,}|~{3,})/);
+      if (fenceMatch) {
+        const ch = fenceMatch[1][0];
+        if (!inFence) {
+          inFence = true;
+          fenceChar = ch;
+        } else if (ch === fenceChar) {
+          inFence = false;
+          fenceChar = '';
+        }
+        out.push(line);
+        continue;
+      }
+
+      // 2. 代码块内部：原样输出
+      if (inFence) {
+        out.push(line);
+        continue;
+      }
+
+      // 3. Markdown 结构 / 空行 / 已缩进：原样输出
+      if (shouldKeep(line)) {
+        out.push(line);
+        continue;
+      }
+
+      // 4. 普通段落行：去掉行首半角空白后加两个全角空格
+      out.push(INDENT + line.replace(/^[ \t]+/, ''));
+    }
+
+    return out.join('\n');
+  }
+
+  // 实时转换
+  function update() {
+    const text = inputEl.value;
+    const result = text ? convert(text) : '';
+    outputEl.value = result;
+
+    // 统计
+    const inLines = text ? text.split(/\r?\n/).length : 0;
+    const outLines = result ? result.split('\n').length : 0;
+    statIn.textContent  = text  ? inLines  + ' 行' : '';
+    statOut.textContent = result ? outLines + ' 行' : '';
+  }
+
+  // 事件绑定
+  inputEl.addEventListener('input', update);
+
+  // 粘贴后兜底（部分浏览器输入法场景）
+  inputEl.addEventListener('paste', function () {
+    setTimeout(update, 0);
+  });
+
+  clearBtn.addEventListener('click', function () {
+    inputEl.value = '';
+    outputEl.value = '';
+    statIn.textContent = '';
+    statOut.textContent = '';
+    inputEl.focus();
+  });
+
+  copyBtn.addEventListener('click', async function () {
+    const text = outputEl.value;
+    if (!text) return;
+
+    const original = copyBtn.textContent;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        outputEl.removeAttribute('readonly');
+        outputEl.select();
+        document.execCommand('copy');
+        outputEl.setAttribute('readonly', '');
+        window.getSelection().removeAllRanges();
+      }
+      copyBtn.textContent = '已复制 ✓';
+    } catch (e) {
+      copyBtn.textContent = '复制失败';
+    }
+    setTimeout(function () {
+      copyBtn.textContent = original;
+    }, 1500);
+  });
+
+  // 初始化
+  update();
+  inputEl.focus();
+})();
+</script>
+</body>
+</html>

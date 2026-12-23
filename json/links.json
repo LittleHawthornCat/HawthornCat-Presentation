@@ -62,6 +62,12 @@
           "description": "浏览器里的矢量绘图台：形状、曲线与切线编辑、图层管理、吸附网格，支持上传与下载 SVG。",
           "url": "web/tool/SVG矢量绘图工作台.html",
           "tag": "TOOL"
+        },
+        {
+          "title": "段首缩进转换器",
+          "description": "给段落自动加两个全角空格缩进，保留空行与代码块等结构。",
+          "url": "web/tool/缩进排版器.html",
+          "tag": "TOOL"
         }
       ]
     },

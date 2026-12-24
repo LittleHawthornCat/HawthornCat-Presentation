@@ -28,9 +28,9 @@
       "description": "随手可用的小工具与转换器。",
       "links": [
         {
-          "title": "MD 转 PDF 转换器 1.11",
-          "description": "ZEZ-MD转换器 v1.11：Markdown 转 PDF，支持公式、代码高亮、表格合并与保存对话框。",
-          "url": "web/tool/md_to_pdf转换器1.11.html",
+          "title": "MD 转 PDF 转换器 1.12",
+          "description": "ZEZ-MD转换器 v1.12：Markdown 转 PDF，支持公式、代码高亮、表格合并、保存对话框与可拖动分栏。",
+          "url": "web/tool/md_to_pdf转换器1.12.html",
           "tag": "TOOL"
         },
         {

@@ -72,8 +72,7 @@
   .hint code{background:#f1f3f7;padding:1px 4px;border-radius:3px;font-family:Consolas,monospace}
 
   .stage{flex:1;position:relative;min-width:0;background:#fff}
-  #cv{display:block;width:100%;height:100%;cursor:grab}
-  #cv.picking{cursor:crosshair}
+  #cv{display:block;width:100%;height:100%;cursor:crosshair}
   #cv.grabbing{cursor:grabbing}
   .float-tools{
     position:absolute;right:12px;top:12px;display:flex;gap:6px;
@@ -137,10 +136,10 @@
     <div class="analysis" id="analysis">
       <div class="sec-title" style="margin-bottom:6px">选点分析</div>
       <div style="display:flex;gap:6px;margin-bottom:10px">
-        <button class="btn primary" id="pickBtn">选择两点</button>
+        <button class="btn primary" id="pickBtn">重新选点</button>
         <button class="btn" id="clearPick">清除选点</button>
       </div>
-      <div id="analysisBody"><div class="empty">点「选择两点」，在图上依次点击两处，即可查看定积分、积分中值定理、弧长与拉格朗日中值定理。</div></div>
+      <div id="analysisBody"><div class="empty">直接在图上点击两点（A→B），即可查看定积分、积分中值定理、弧长与拉格朗日中值定理；拖动可平移、滚轮缩放。</div></div>
     </div>
 
     <div>
@@ -405,7 +404,6 @@ let curves=[];
 let nextId=1;
 let gridMode='cartesian';
 let view={cx:0,cy:0,scale:70};
-let pickMode=false;
 let picked=null; // [{x,y},{x,y}]
 let hoverPos=null;
 
@@ -568,14 +566,39 @@ function drawCurve(c){
 }
 
 function drawAnalysis(){
-  if(!picked||picked.length<2) return;
+  const body=document.getElementById('analysisBody');
+  if(picked&&picked.length){
+    picked.forEach((pt,i)=>{
+      const sx=toSX(pt.x), sy=toSY(pt.y);
+      ctx.strokeStyle='#dc2626'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(sx,sy,7,0,Math.PI*2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(sx-11,sy); ctx.lineTo(sx+11,sy);
+      ctx.moveTo(sx,sy-11); ctx.lineTo(sx,sy+11); ctx.stroke();
+      ctx.fillStyle='#dc2626'; ctx.font='bold 12px sans-serif';
+      ctx.fillText(i===0?'A':'B',sx+12,sy-10);
+    });
+  }
+  if(!picked||picked.length<2){
+    if(picked&&picked.length===1) body.innerHTML='<div class="empty">已选 A 点，请再点一处选 B 点。</div>';
+    return;
+  }
   const main=curves.find(c=>c.type==='function'&&c.visible&&c.fn);
-  if(!main) return;
+  if(!main){
+    body.innerHTML='<div class="empty">积分与中值定理针对函数曲线 y=f(x)。当前没有可见的函数曲线，请添加或启用一条函数曲线。</div>';
+    return;
+  }
   const f=main.fn;
   let a=Math.min(picked[0].x,picked[1].x), b=Math.max(picked[0].x,picked[1].x);
-  if(b-a<1e-9) return;
+  if(b-a<1e-9){
+    body.innerHTML='<div class="empty">两点横向距离太小，请重新选择。</div>';
+    return;
+  }
   const A={x:a,y:f(a)}, B={x:b,y:f(b)};
-  if(!isFinite(A.y)||!isFinite(B.y)) return;
+  if(!isFinite(A.y)||!isFinite(B.y)){
+    body.innerHTML='<div class="empty">所选区间端点不在函数定义域内，请重新选择。</div>';
+    return;
+  }
 
   // 积分区域
   const N=400, oy=toSY(0);
@@ -668,7 +691,7 @@ function draw(){
   drawAnalysis();
   document.getElementById('infoBar').textContent=
     'x ∈ ['+fmt(toMX(0),3)+', '+fmt(toMX(W),3)+']   y ∈ ['+fmt(toMY(H),3)+', '+fmt(toMY(0),3)+']   '+
-    (pickMode?'选点模式：在图上依次点击两点':'滚轮缩放 · 拖动平移');
+    '点击选点 · 拖动平移 · 滚轮缩放';
 }
 
 /* ================= 界面渲染 ================= */
@@ -761,17 +784,14 @@ document.getElementById('zoomOut').addEventListener('click',()=>zoom(0.8));
 
 const pickBtn=document.getElementById('pickBtn');
 pickBtn.addEventListener('click',()=>{
-  pickMode=!pickMode; pickBtn.classList.toggle('on',pickMode);
-  cv.classList.toggle('picking',pickMode);
-  if(!pickMode){ picked=null; renderAnalysisClear(); }
-  draw();
+  picked=null; renderAnalysisClear(); draw();
 });
 document.getElementById('clearPick').addEventListener('click',()=>{
   picked=null; renderAnalysisClear(); draw();
 });
 function renderAnalysisClear(){
   document.getElementById('analysisBody').innerHTML=
-    '<div class="empty">点「选择两点」，在图上依次点击两处，即可查看定积分、积分中值定理、弧长与拉格朗日中值定理。</div>';
+    '<div class="empty">直接在图上点击两点（A→B），即可查看定积分、积分中值定理、弧长与拉格朗日中值定理；拖动可平移、滚轮缩放。</div>';
 }
 
 const PRESETS={
@@ -794,25 +814,32 @@ cv.addEventListener('wheel',e=>{
   const r=cv.getBoundingClientRect();
   zoom(e.deltaY<0?1.12:1/1.12,e.clientX-r.left,e.clientY-r.top);
 },{passive:false});
-let dragging=false, lastX=0,lastY=0;
+let dragging=false, moved=false, downX=0, downY=0, lastX=0, lastY=0;
 cv.addEventListener('pointerdown',e=>{
-  const r=cv.getBoundingClientRect(), sx=e.clientX-r.left, sy=e.clientY-r.top;
-  if(pickMode){
-    const pt={x:toMX(sx),y:toMY(sy)};
-    if(!picked||picked.length>=2) picked=[pt]; else picked.push(pt);
-    draw(); return;
-  }
-  dragging=true; lastX=e.clientX; lastY=e.clientY; cv.classList.add('grabbing');
-  cv.setPointerCapture(e.pointerId);
+  dragging=true; moved=false; downX=e.clientX; downY=e.clientY;
+  lastX=e.clientX; lastY=e.clientY; cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove',e=>{
   if(!dragging) return;
-  view.cx-=(e.clientX-lastX)/view.scale;
-  view.cy+=(e.clientY-lastY)/view.scale;
-  lastX=e.clientX; lastY=e.clientY; draw();
+  if(!moved && Math.hypot(e.clientX-downX,e.clientY-downY)>4) moved=true;
+  if(moved){
+    cv.classList.add('grabbing');
+    view.cx-=(e.clientX-lastX)/view.scale;
+    view.cy+=(e.clientY-lastY)/view.scale;
+    draw();
+  }
+  lastX=e.clientX; lastY=e.clientY;
 });
-cv.addEventListener('pointerup',()=>{ dragging=false; cv.classList.remove('grabbing'); });
-cv.addEventListener('pointercancel',()=>{ dragging=false; cv.classList.remove('grabbing'); });
+cv.addEventListener('pointerup',e=>{
+  if(dragging && !moved){
+    const r=cv.getBoundingClientRect(), sx=e.clientX-r.left, sy=e.clientY-r.top;
+    const pt={x:toMX(sx),y:toMY(sy)};
+    if(!picked||picked.length>=2) picked=[pt]; else picked.push(pt);
+    draw();
+  }
+  dragging=false; moved=false; cv.classList.remove('grabbing');
+});
+cv.addEventListener('pointercancel',()=>{ dragging=false; moved=false; cv.classList.remove('grabbing'); });
 
 window.addEventListener('resize',resize);
 resetCurves();

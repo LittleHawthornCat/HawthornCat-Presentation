@@ -68,6 +68,12 @@
           "description": "给段落自动加两个全角空格缩进，保留空行与代码块等结构。",
           "url": "web/tool/缩进排版器.html",
           "tag": "TOOL"
+        },
+        {
+          "title": "LaTeX 函数作图器",
+          "description": "LaTeX 解析函数、隐式曲线、参数方程与极坐标；四种坐标系观感，选两点看积分、中值定理与弧长。",
+          "url": "web/tool/LaTeX函数作图器.html",
+          "tag": "TOOL"
         }
       ]
     },

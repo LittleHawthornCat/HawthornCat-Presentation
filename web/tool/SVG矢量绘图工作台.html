@@ -329,6 +329,7 @@
               <rect width="6.5" height="14" fill="#ff5a4b" fill-opacity="0.52"/>
             </pattern>
             <g id="maskDefs"></g>
+            <g id="gradDefs"></g>
           </defs>
           <rect id="artboardBg" x="0" y="0" width="1024" height="1024" fill="#0d1315" stroke="#4d5955" vector-effect="non-scaling-stroke" pointer-events="none"/>
           <g id="gridLayer" pointer-events="none">
@@ -493,7 +494,7 @@
         visible: true, locked: false,
         strokeEnabled: true, stroke: '#c2a66b', strokeWidth: defaultStrokeWidth(),
         cap: 'butt', join: 'miter', dash: '', opacity: 1,
-        fillEnabled: false, fill: '#83b399', fillRule: 'evenodd', rotation: 0,
+        fillEnabled: false, fill: '#83b399', fillGradient: null, fillRule: 'evenodd', rotation: 0,
         hex: false, mask: false, maskCount: 1, tangents: []
       }, patch);
     }
@@ -759,6 +760,192 @@
       return null;
     }
 
+    /* ================================================================ 渐变填充 */
+    function gradIdFor(l) { return 'wbg-' + String(l.id).replace(/[^a-zA-Z0-9_-]/g, '_'); }
+
+    function normalizeStops(raw) {
+      if (!Array.isArray(raw)) return [];
+      const out = [];
+      for (const st of raw) {
+        if (!st) continue;
+        const off = Number(st.offset);
+        const color = toHex(st.color);
+        if (!Number.isFinite(off) || !color) continue;
+        const op = Number(st.opacity);
+        out.push({ offset: round2(clamp(off, 0, 1)), color, opacity: Number.isFinite(op) ? round2(clamp(op, 0, 1)) : 1 });
+      }
+      out.sort((a, b) => a.offset - b.offset);
+      return out;
+    }
+
+    function normalizeGradient(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      const stops = normalizeStops(raw.stops);
+      if (!stops.length) return null;
+      const num = (v, d = 0) => Number.isFinite(Number(v)) ? Number(v) : d;
+      if (raw.type === 'radial') {
+        const r = Math.abs(num(raw.r, 0));
+        if (r < 1e-6) return null;
+        const cx = num(raw.cx), cy = num(raw.cy);
+        return {
+          type: 'radial', cx: round2(cx), cy: round2(cy), r: round2(r),
+          fx: round2(num(raw.fx, cx)), fy: round2(num(raw.fy, cy)), stops
+        };
+      }
+      return {
+        type: 'linear',
+        x1: round2(num(raw.x1)), y1: round2(num(raw.y1)),
+        x2: round2(num(raw.x2, 100)), y2: round2(num(raw.y2)), stops
+      };
+    }
+
+    function gradientAttrObj(g, id) {
+      const base = { id, gradientUnits: 'userSpaceOnUse' };
+      if (g.type === 'radial') return Object.assign(base, { cx: g.cx, cy: g.cy, r: g.r, fx: g.fx, fy: g.fy });
+      return Object.assign(base, { x1: g.x1, y1: g.y1, x2: g.x2, y2: g.y2 });
+    }
+
+    function appendGradientNode(parent, l, id) {
+      const g = l.fillGradient;
+      if (!g) return;
+      const node = svgNode(g.type === 'radial' ? 'radialGradient' : 'linearGradient', gradientAttrObj(g, id));
+      for (const st of g.stops) {
+        const a = { offset: st.offset, 'stop-color': st.color };
+        if (st.opacity < 1) a['stop-opacity'] = st.opacity;
+        node.append(svgNode('stop', a));
+      }
+      parent.append(node);
+    }
+
+    function gradientExportMarkup(l) {
+      const g = l.fillGradient;
+      if (!g) return '';
+      const stops = g.stops.map(st => `<stop offset="${st.offset}" stop-color="${st.color}"${st.opacity < 1 ? ` stop-opacity="${st.opacity}"` : ''}/>`).join('');
+      const id = esc(gradIdFor(l));
+      if (g.type === 'radial') return `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${g.cx}" cy="${g.cy}" r="${g.r}" fx="${g.fx}" fy="${g.fy}">${stops}</radialGradient>`;
+      return `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}">${stops}</linearGradient>`;
+    }
+
+    // 把源 SVG 里的渐变定义换算到图层本地坐标系（图层几何已被导入时烘焙为文档坐标）
+    function buildLayerGradient(g, layer, ctm) {
+      const stops = normalizeStops(g.stops);
+      if (!stops.length) return null;
+      if (g.units === 'objectBoundingBox') {
+        const b = layerBounds(layer);
+        const w = Math.max(b.w, 0), h = Math.max(b.h, 0);
+        if (g.type === 'radial') {
+          const avg = Math.max((w + h) / 2, 1);
+          return normalizeGradient({
+            type: 'radial', cx: b.x + g.cx * w, cy: b.y + g.cy * h,
+            r: Math.max(0.01, g.r * avg), fx: b.x + g.fx * w, fy: b.y + g.fy * h, stops
+          });
+        }
+        return normalizeGradient({
+          type: 'linear', x1: b.x + g.x1 * w, y1: b.y + g.y1 * h,
+          x2: b.x + g.x2 * w, y2: b.y + g.y2 * h, stops
+        });
+      }
+      const M = g.matrix ? mulM(ctm, g.matrix) : ctm;
+      const map = (x, y) => ({ x: M[0] * x + M[2] * y + M[4], y: M[1] * x + M[3] * y + M[5] });
+      const rot = layer.rotation || 0;
+      const pv = rot ? getPivot(layer) : null;
+      const local = p => rot ? rotPt(p, pv, -rot) : p;
+      if (g.type === 'radial') {
+        const c = local(map(g.cx, g.cy)), f = local(map(g.fx, g.fy));
+        const s = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) || 1;
+        return normalizeGradient({ type: 'radial', cx: c.x, cy: c.y, r: g.r * s, fx: f.x, fy: f.y, stops });
+      }
+      const p1 = local(map(g.x1, g.y1)), p2 = local(map(g.x2, g.y2));
+      return normalizeGradient({ type: 'linear', x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stops });
+    }
+
+    // 从导入的 SVG XML 里读取 linearGradient / radialGradient（含 href 继承）
+    function readSvgGradients(xml) {
+      const map = new Map();
+      const all = Array.from(xml.getElementsByTagName('*'));
+      const raw = new Map();
+      for (const el of all) {
+        const tag = (el.localName || el.tagName || '').toLowerCase();
+        if (tag !== 'lineargradient' && tag !== 'radialgradient') continue;
+        const id = el.getAttribute('id');
+        if (id) raw.set(id, el);
+      }
+      const hrefOf = el => el.getAttribute('href') || el.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || el.getAttribute('xlink:href') || '';
+      const parseUnit = (v, d) => {
+        if (v == null || String(v).trim() === '') return d;
+        const s = String(v).trim(), n = parseFloat(s);
+        if (!Number.isFinite(n)) return d;
+        return /%\s*$/.test(s) ? n / 100 : n;
+      };
+      function build(el, depth) {
+        if (!el || depth > 4) return null;
+        const tag = (el.localName || el.tagName || '').toLowerCase();
+        const type = tag === 'radialgradient' ? 'radial' : 'linear';
+        const href = hrefOf(el);
+        let base = null;
+        if (href.startsWith('#')) {
+          const ref = raw.get(href.slice(1));
+          if (ref && ref !== el) base = build(ref, depth + 1);
+        }
+        const ownStops = Array.from(el.children || []).filter(c => (c.localName || '').toLowerCase() === 'stop').map(c => {
+          const st = parseInlineStyle(c.getAttribute('style'));
+          const offRaw = c.getAttribute('offset') != null ? c.getAttribute('offset') : (st.offset != null ? st.offset : '0');
+          let offset = parseFloat(offRaw);
+          if (/%\s*$/.test(String(offRaw).trim())) offset /= 100;
+          if (!Number.isFinite(offset)) offset = 0;
+          const colorRaw = st['stop-color'] != null ? st['stop-color'] : (c.getAttribute('stop-color') || '#000000');
+          const opRaw = st['stop-opacity'] != null ? st['stop-opacity'] : c.getAttribute('stop-opacity');
+          const op = parseFloat(opRaw);
+          return { offset: clamp(offset, 0, 1), color: toHex(colorRaw) || '#000000', opacity: Number.isFinite(op) ? clamp(op, 0, 1) : 1 };
+        });
+        const stops = ownStops.length ? ownStops : (base ? base.stops : []);
+        if (!stops.length) return null;
+        const rawAttrs = Object.assign({}, base && base.rawAttrs);
+        for (const name of ['gradientUnits', 'gradientTransform', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'fx', 'fy']) {
+          if (el.hasAttribute(name)) rawAttrs[name] = el.getAttribute(name);
+        }
+        const get = (name, d) => rawAttrs[name] != null ? rawAttrs[name] : d;
+        const units = String(get('gradientUnits', 'objectBoundingBox')).toLowerCase() === 'userspaceonuse' ? 'userSpaceOnUse' : 'objectBoundingBox';
+        const user = units === 'userSpaceOnUse';
+        const coord = (name, d) => {
+          const rawV = get(name, null);
+          if (rawV == null) return d;
+          const s = String(rawV).trim(), n = parseFloat(s);
+          if (!Number.isFinite(n)) return d;
+          if (/%\s*$/.test(s)) return n / 100;
+          return n;
+        };
+        const g = { type, units, stops };
+        if (type === 'radial') {
+          const defC = user ? 50 : 0.5;
+          g.cx = coord('cx', defC); g.cy = coord('cy', defC);
+          g.r = coord('r', user ? 50 : 0.5);
+          g.fx = get('fx', null) != null ? coord('fx', g.cx) : g.cx;
+          g.fy = get('fy', null) != null ? coord('fy', g.cy) : g.cy;
+        } else {
+          g.x1 = coord('x1', 0); g.y1 = coord('y1', 0);
+          g.x2 = coord('x2', user ? 100 : 1); g.y2 = coord('y2', 0);
+        }
+        for (const k of ['x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'fx', 'fy']) {
+          if (k in g && !Number.isFinite(g[k])) return null;
+        }
+        if (g.r !== undefined && g.r <= 0) return null;
+        const gt = get('gradientTransform', '');
+        if (gt) g.matrix = parseTransformAttr(gt);
+        g.rawAttrs = rawAttrs;
+        return g;
+      }
+      for (const [id, el] of raw) {
+        try { const g = build(el, 0); if (g) map.set(id, g); } catch (_) { }
+      }
+      return map;
+    }
+    function parseGradientRef(fillValue) {
+      if (!fillValue) return null;
+      const m = String(fillValue).trim().match(/^url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/i);
+      return m ? m[1] : null;
+    }
+
     /* ================================================================ SVG node rendering */
     function shapeNode(l, forHit, unit) {
       let node = null;
@@ -805,7 +992,7 @@
           node.setAttribute('stroke-linejoin', 'round');
         }
       } else {
-        node.setAttribute('fill', l.fillEnabled ? l.fill : 'none');
+        node.setAttribute('fill', l.fillEnabled ? (l.fillGradient ? `url(#${gradIdFor(l)})` : l.fill) : 'none');
         if (l.fillEnabled && (l.type === 'path' || l.type === 'curve')) node.setAttribute('fill-rule', l.fillRule);
         if (l.strokeEnabled) {
           node.setAttribute('stroke', l.stroke);
@@ -890,6 +1077,13 @@
             m.append(mg);
           }
           mdefs.append(m);
+        }
+      }
+      const gdefs = $('gradDefs');
+      if (gdefs) {
+        gdefs.replaceChildren();
+        for (const l of layers) {
+          if (l.fillEnabled && l.fillGradient) appendGradientNode(gdefs, l, gradIdFor(l));
         }
       }
       for (const l of layers) {
@@ -1285,6 +1479,7 @@
               <label class="field"><span class="field-label">填充颜色</span><input type="color" data-prop="fill" value="${esc(l.fill)}"></label>
               ${(l.type === 'path' || l.type === 'curve') ? `<label class="field"><span class="field-label">填充规则</span><select class="select" data-prop="fillRule"><option value="evenodd"${l.fillRule === 'evenodd' ? ' selected' : ''}>evenodd 挖空</option><option value="nonzero"${l.fillRule === 'nonzero' ? ' selected' : ''}>nonzero 实心</option></select></label>` : ''}
             </div>
+            ${l.fillGradient ? `<div class="geom-hint">当前为${l.fillGradient.type === 'radial' ? '径向' : '线性'}渐变填充（${l.fillGradient.stops.length} 个色标）· 修改填充颜色会改为纯色</div>` : ''}
           </section>
           ${maskSection}
           <section class="field-section">
@@ -1929,6 +2124,7 @@
       if (el.type === 'checkbox') l[prop] = el.checked;
       else if (['rotation', 'strokeWidth', 'opacity', 'x', 'y', 'w', 'h', 'corner', 'cx', 'cy', 'r', 'rx', 'ry'].includes(prop)) l[prop] = Number(el.value) || 0;
       else l[prop] = el.value;
+      if (prop === 'fill') l.fillGradient = null;
       if (prop === 'strokeWidth') l.strokeWidth = Math.max(0.1, l.strokeWidth);
       if (prop === 'w' || prop === 'h') l[prop] = Math.max(0.5, l[prop]);
       if (prop === 'r' || prop === 'rx' || prop === 'ry') l[prop] = Math.max(0.5, l[prop]);
@@ -1958,6 +2154,7 @@
           return;
         }
         l[prop] = prop === 'opacity' ? clamp(v, 0, 1) : prop === 'strokeWidth' ? Math.max(0.1, v) : v;
+        if (prop === 'fill') l.fillGradient = null;
         if (prop === 'opacity' && $('opacityValue')) $('opacityValue').textContent = Math.round(l.opacity * 100) + '%';
         renderCanvas();
         persist();
@@ -1997,6 +2194,7 @@
           const v = el.type === 'range' ? Number(el.value) : el.value;
           if (prop === 'maskCount') l.maskCount = clamp(Math.round(v) || 1, 1, Math.max(1, layers.indexOf(l)));
           else l[prop] = prop === 'opacity' ? clamp(v, 0, 1) : prop === 'strokeWidth' ? Math.max(0.1, v) : v;
+          if (prop === 'fill') l.fillGradient = null;
           record(before); render();
         } else {
           mutate(() => applyPropInput(el, l));
@@ -2149,7 +2347,8 @@
 
     /* ================================================================ SVG export */
     function exportStyle(l) {
-      const parts = [`fill="${l.fillEnabled ? l.fill : 'none'}"`];
+      const fillPaint = l.fillEnabled ? (l.fillGradient ? `url(#${gradIdFor(l)})` : l.fill) : 'none';
+      const parts = [`fill="${fillPaint}"`];
       if (l.fillEnabled && (l.type === 'path' || l.type === 'curve')) parts.push(`fill-rule="${l.fillRule}"`);
       if (l.strokeEnabled) {
         parts.push(`stroke="${l.stroke}"`, `stroke-width="${round2(l.strokeWidth)}"`, `stroke-linecap="${l.cap}"`, `stroke-linejoin="${l.join}"`);
@@ -2211,6 +2410,9 @@
       for (const [tid, masks] of cover) {
         defs.push(`    <mask id="wbm-${esc(tid)}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>${masks.map(maskSilhouetteMarkup).join('')}</mask>`);
       }
+      for (const l of layers) {
+        if (l.visible && !l.mask && l.fillEnabled && l.fillGradient) defs.push('    ' + gradientExportMarkup(l));
+      }
       if (defs.length) { out.push('  <defs>'); out.push(...defs); out.push('  </defs>'); }
       for (const l of layers) {
         if (!l.visible) continue;
@@ -2237,6 +2439,11 @@
       if (!selectedIds.length || selectedIds.length === layers.length) return svgMarkup();
       const set = new Set(selectedIds);
       const out = [];
+      const gdefs = [];
+      for (const l of layers) {
+        if (set.has(l.id) && !l.mask && l.fillEnabled && l.fillGradient) gdefs.push('    ' + gradientExportMarkup(l));
+      }
+      if (gdefs.length) { out.push('  <defs>'); out.push(...gdefs); out.push('  </defs>'); }
       for (const l of layers) {
         if (!set.has(l.id)) continue;
         if (l.mask) out.push(layerToSvg(l, ` data-wb-mask="${Math.min(Math.max(1, Math.round(l.maskCount || 1)), 999)}" display="none"`));
@@ -2519,11 +2726,13 @@
       return contours;
     }
 
-    function styleFromState(st, opacity, scale) {
+    function styleFromState(st, opacity, scale, gradient) {
       const rawFill = resolveCurrentColor(st.fill, st), rawStroke = resolveCurrentColor(st.stroke, st);
       let fill = null, gradFill = false;
-      if (rawFill && /^url\(/i.test(rawFill)) { fill = '#808080'; gradFill = true; }
-      else fill = toHex(rawFill);
+      if (rawFill && /^url\(/i.test(rawFill)) {
+        if (gradient) fill = toHex(gradient.stops[0] && gradient.stops[0].color) || '#83b399';
+        else { fill = '#808080'; gradFill = true; }
+      } else fill = toHex(rawFill);
       const stroke = toHex(rawStroke);
       let sw = parseFloat(st['stroke-width']); if (!Number.isFinite(sw)) sw = 1;
       sw *= scale;
@@ -2542,7 +2751,10 @@
 
     function convertElement(el, tag, st, ctm, op, ctx) {
       const scale = Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2])) || 1;
-      const s = styleFromState(st, op, scale);
+      const rawFill = resolveCurrentColor(st.fill, st);
+      const fillRef = parseGradientRef(rawFill);
+      let gradDef = fillRef && ctx.gradients ? ctx.gradients.get(fillRef) : null;
+      const s = styleFromState(st, op, scale, gradDef);
       const base = { fillEnabled: s.fillEnabled, fill: s.fill, strokeEnabled: s.strokeEnabled, stroke: s.stroke, strokeWidth: s.strokeWidth, cap: s.cap, join: s.join, dash: s.dash, opacity: s.opacity, fillRule: s.fillRule, rotation: 0 };
       const name = el.getAttribute('data-name') || el.id || tag;
       const P = (px, py) => ({ x: round2(ctm[0] * px + ctm[2] * py + ctm[4]), y: round2(ctm[1] * px + ctm[3] * py + ctm[5]) });
@@ -2622,6 +2834,11 @@
           else if (contours.length > 1) layer = makeLayer('path', Object.assign(base, { name, contours }));
         }
       }
+      if (layer && gradDef && layer.fillEnabled) {
+        const fg = buildLayerGradient(gradDef, layer, ctm);
+        if (fg) layer.fillGradient = fg;
+        else { layer.fill = '#808080'; s.gradfill = true; }
+      }
       if (layer && s.gradfill) ctx.stats.gradFill++;
       if (layer && !layer.strokeEnabled && !layer.fillEnabled) return null;
       return layer;
@@ -2672,7 +2889,7 @@
         vw = Number.isFinite(w) && w > 0 ? w : 1024;
         vh = Number.isFinite(h) && h > 0 ? h : vw;
       }
-      const ctx = { layers: [], bg: null, stats: { skipped: 0, badPath: 0, gradFill: 0 } };
+      const ctx = { layers: [], bg: null, gradients: readSvgGradients(xml), stats: { skipped: 0, badPath: 0, gradFill: 0 } };
       const rootSt = readState(root, SVG_DEFAULTS);
       const rootCtm = mulM([1, 0, 0, 1, -vx, -vy], parseTransformAttr(root.getAttribute('transform')));
       for (const child of Array.from(root.children)) walkSvg(child, rootSt, rootCtm, rootSt._op, '', ctx);
@@ -2723,7 +2940,7 @@
         const arr = (root.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
         if (arr.length === 4 && arr.every(Number.isFinite)) { vx = arr[0]; vy = arr[1]; }
       }
-      const ctx = { layers: layers.slice(), bg: null, stats: { skipped: 0, badPath: 0, gradFill: 0 } };
+      const ctx = { layers: layers.slice(), bg: null, gradients: readSvgGradients(xml), stats: { skipped: 0, badPath: 0, gradFill: 0 } };
       const baseCount = ctx.layers.length;
       const rootSt = readState(root, SVG_DEFAULTS);
       const rootCtm = mulM([1, 0, 0, 1, -vx, -vy], parseTransformAttr(root.getAttribute('transform')));
@@ -2870,6 +3087,7 @@
       l.fillEnabled = raw.fillEnabled === true;
       l.fill = toHex(raw.fill) || '#83b399';
       l.fillRule = raw.fillRule === 'nonzero' ? 'nonzero' : 'evenodd';
+      l.fillGradient = normalizeGradient(raw.fillGradient);
       l.rotation = Number.isFinite(Number(raw.rotation)) ? Number(raw.rotation) : 0;
       l.hex = raw.hex === true;
       l.mask = raw.mask === true;

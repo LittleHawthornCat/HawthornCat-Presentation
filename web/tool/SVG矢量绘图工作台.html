@@ -108,7 +108,10 @@
     .status-hint { white-space: nowrap; }
     .layer-group { cursor: move; }
     .layer-group.locked { cursor: default; }
+    #editor.marquee-ready, #editor.marquee-ready .layer-group { cursor: crosshair; }
     .selection-box { fill: rgba(224, 199, 131, .035); stroke: #e0c783; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+    .group-box { fill: rgba(224, 199, 131, .05); stroke: #f1d68c; stroke-width: 1.3; vector-effect: non-scaling-stroke; pointer-events: none; }
+    .marquee-box { fill: rgba(224, 199, 131, .10); stroke: #f1d68c; stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
     .rot-line { stroke: #b9a56f; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; pointer-events: none; }
     .layer-handle { fill: #10191b; stroke: #f1d68c; stroke-width: 1.5; vector-effect: non-scaling-stroke; cursor: crosshair; }
     .layer-handle:hover { fill: #3a3421; }
@@ -221,7 +224,7 @@
       <div class="mark"><span>SVG</span></div>
       <div>
         <h1>SVG 矢量绘图工作台</h1>
-        <div class="subtitle">直接绘制图形 · 再按一次拖动 · Ctrl 拖端点保持方向调长度（15° 步进旋转）· N 点曲线（关键点 + 居中切线段：角度=切线方向，长度=曲率半径）· 框右下角缩放 · Ctrl+点击多选 / Ctrl+A 全选 / Ctrl+C 复制 · 颜色 / 粗细 / 线端 / 上传与下载 SVG</div>
+        <div class="subtitle">直接绘制图形 · 再按一次拖动 · Ctrl 拖端点保持方向调长度（15° 步进旋转）· N 点曲线（关键点 + 居中切线段：角度=切线方向，长度=曲率半径）· 框右下角缩放 · 按住 S 框选 / Ctrl+点击多选（整体移动、旋转、缩放与改样式）/ Ctrl+A 全选 / Ctrl+C 复制 · 颜色 / 粗细 / 线端 / 上传与下载 SVG</div>
       </div>
     </div>
     <div class="top-actions">
@@ -276,7 +279,7 @@
     <aside class="panel layers-panel">
       <div class="panel-head"><span class="panel-title">图层</span><span class="panel-badge" id="layerCount">0 层</span></div>
       <div class="layer-list" id="layerList"></div>
-      <div class="panel-foot">顶层显示在最前。单击选中，<b>Ctrl+点击</b>多选；选中后再按住上下拖动可调整层次（其余图层自动避让）。双击名称重命名；"显 / 隐" 开关可见性，"开 / 锁" 锁定编辑。右侧"遮罩"可把图层转为红色斑马遮罩，遮挡紧邻下方 1 ~ n 层；左栏 <b>&lt;/&gt;</b>（C）粘贴 SVG 标签新建图层。Ctrl+A 全选 · Ctrl+C 复制 SVG（未选 / 全选复制全部，选中部分复制所选）· Delete 删除 · Ctrl+D 复制 · Ctrl+Z 撤销。</div>
+      <div class="panel-foot">顶层显示在最前。单击选中，<b>Ctrl+点击</b>多选，或<b>按住 S 在画布框选</b>；多选后拖动、旋转手柄、缩放手柄和描边/填充/粗细/透明度调节都作用于整体。选中后再按住上下拖动可调整层次（其余图层自动避让）。双击名称重命名；"显 / 隐" 开关可见性，"开 / 锁" 锁定编辑。右侧"遮罩"可把图层转为红色斑马遮罩，遮挡紧邻下方 1 ~ n 层；左栏 <b>&lt;/&gt;</b>（C）粘贴 SVG 标签新建图层。Ctrl+A 全选 · Ctrl+C 复制 SVG（未选 / 全选复制全部，选中部分复制所选）· Delete 删除 · Ctrl+D 复制 · Ctrl+Z 撤销。</div>
     </aside>
 
     <section class="canvas-panel">
@@ -340,6 +343,7 @@
           <g id="layersRoot"></g>
           <g id="draftRoot" pointer-events="none"></g>
           <g id="selectionRoot"></g>
+          <g id="marqueeRoot" pointer-events="none"></g>
         </svg>
       </div>
       <div class="canvas-status">
@@ -423,6 +427,7 @@
     let view = { x: 0, y: 0, w: 1024, h: 1024 };
     let fitScale = 1;
     let spaceDown = false;
+    let sDown = false;
     let drag = null;       // active pointer interaction
     let draft = null;      // in-progress drawing
     let history = [];
@@ -541,10 +546,17 @@
     function copyGeom(l, src) {
       for (const k of GEOM_KEYS) if (src[k] !== undefined) l[k] = clone(src[k]);
       if (src.pivot) l.pivot = clone(src.pivot); else delete l.pivot;
+      l.fillGradient = src.fillGradient ? clone(src.fillGradient) : null;
+    }
+    function translateGradient(g, dx, dy) {
+      if (!g) return;
+      if (g.type === 'radial') { g.cx += dx; g.cy += dy; g.fx += dx; g.fy += dy; }
+      else { g.x1 += dx; g.y1 += dy; g.x2 += dx; g.y2 += dy; }
     }
     function translateLayer(l, dx, dy) {
       if (!dx && !dy) return;
       if (l.pivot) { l.pivot.x += dx; l.pivot.y += dy; }
+      if (l.fillGradient) translateGradient(l.fillGradient, dx, dy);
       if (l.type === 'rect') { l.x += dx; l.y += dy; }
       else if (l.type === 'circle' || l.type === 'ellipse') { l.cx += dx; l.cy += dy; }
       else {
@@ -686,6 +698,15 @@
           l.tangents = src.tangents.map(t => ({ a: t.a, r: round2(Math.max(0, t.r != null ? t.r : t.l) * k) }));
         }
       }
+      if (l.fillGradient) {
+        const g = l.fillGradient;
+        if (g.type === 'radial') {
+          g.cx = X(g.cx); g.cy = Y(g.cy); g.fx = X(g.fx); g.fy = Y(g.fy);
+          g.r = round2(Math.max(0.01, g.r * Math.sqrt(Math.abs(sx * sy))));
+        } else {
+          g.x1 = X(g.x1); g.y1 = Y(g.y1); g.x2 = X(g.x2); g.y2 = Y(g.y2);
+        }
+      }
     }
     // Mirror local geometry about its bounding-box centre line (axis 'h' = left/right, 'v' = up/down).
     function mirrorLocal(l, axis) {
@@ -699,6 +720,12 @@
       if (l.type === 'curve' && l.tangents) {
         // 镜像后切线方向跟着翻：左右镜像 a → 180-a，上下镜像 a → -a
         l.tangents = l.tangents.map(t => ({ a: round2(axis === 'h' ? 180 - t.a : -t.a), r: t.r != null ? t.r : t.l }));
+      }
+      if (l.fillGradient) {
+        const g = l.fillGradient;
+        const M = v => axis === 'h' ? round2(2 * cx - v) : round2(2 * cy - v);
+        if (g.type === 'radial') { if (axis === 'h') { g.cx = M(g.cx); g.fx = M(g.fx); } else { g.cy = M(g.cy); g.fy = M(g.fy); } }
+        else if (axis === 'h') { g.x1 = M(g.x1); g.x2 = M(g.x2); } else { g.y1 = M(g.y1); g.y2 = M(g.y2); }
       }
     }
     // On-screen flip. For a rotated layer: mirror local geometry, negate the rotation and mirror the
@@ -1139,13 +1166,145 @@
       return out;
     }
 
+    /* ================================================================ 框选与整体变换 */
+    function layerWorldBounds(l) {
+      const b = layerBounds(l);
+      const pts = [[b.x, b.y], [b.x + b.w, b.y], [b.x + b.w, b.y + b.h], [b.x, b.y + b.h]];
+      const rot = l.rotation || 0;
+      const pv = rot ? getPivot(l) : null;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of pts) {
+        const q = rot ? rotPt({ x: p[0], y: p[1] }, pv, rot) : { x: p[0], y: p[1] };
+        if (q.x < x0) x0 = q.x; if (q.x > x1) x1 = q.x;
+        if (q.y < y0) y0 = q.y; if (q.y > y1) y1 = q.y;
+      }
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+
+    function selectionGroupBounds(list) {
+      const arr = (list && list.length ? list : selectedLayers()).filter(l => l.visible);
+      if (!arr.length) return null;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const l of arr) {
+        const b = layerWorldBounds(l);
+        if (b.x < x0) x0 = b.x; if (b.y < y0) y0 = b.y;
+        if (b.x + b.w > x1) x1 = b.x + b.w; if (b.y + b.h > y1) y1 = b.y + b.h;
+      }
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+
+    function groupFrameBox(gb, unit) {
+      const pad = 6 * unit;
+      return { x: gb.x - pad, y: gb.y - pad, w: Math.max(gb.w, 0.5) + pad * 2, h: Math.max(gb.h, 0.5) + pad * 2, pad };
+    }
+
+    function applyGroupRotate(l, orig, center, delta) {
+      const r0 = Number(orig.rotation) || 0;
+      l.rotation = r0;
+      if (orig.pivot && Number.isFinite(orig.pivot.x) && Number.isFinite(orig.pivot.y)) l.pivot = { x: orig.pivot.x, y: orig.pivot.y };
+      else delete l.pivot;
+      if (!delta) { if (!r0) delete l.pivot; return; }
+      const pv0 = r0 ? getPivot(orig) : center;
+      const np = rotPt(pv0, center, delta);
+      let rr = ((r0 + delta) % 360 + 360) % 360;
+      if (rr > 180) rr -= 360;
+      l.rotation = round2(rr);
+      if (r0) translateLayer(l, round2(np.x - pv0.x), round2(np.y - pv0.y));
+      if (l.rotation === 0) delete l.pivot;
+      else l.pivot = { x: round2(np.x), y: round2(np.y) };
+    }
+
+    function scaleGradientAbout(g, s, o) {
+      const n = normalizeGradient(g);
+      if (!n) return null;
+      const X = v => o.x + (v - o.x) * s, Y = v => o.y + (v - o.y) * s;
+      if (n.type === 'radial') {
+        return normalizeGradient({ type: 'radial', cx: X(n.cx), cy: Y(n.cy), r: n.r * s, fx: X(n.fx), fy: Y(n.fy), stops: n.stops });
+      }
+      return normalizeGradient({ type: 'linear', x1: X(n.x1), y1: Y(n.y1), x2: X(n.x2), y2: Y(n.y2), stops: n.stops });
+    }
+
+    function scaleLayerUniformFrom(l, src, s, o) {
+      copyGeom(l, src);
+      l.type = src.type;
+      l.rotation = Number(src.rotation) || 0;
+      l.fillGradient = src.fillGradient ? scaleGradientAbout(src.fillGradient, s, o) : null;
+      const X = v => round2(o.x + (v - o.x) * s), Y = v => round2(o.y + (v - o.y) * s);
+      if (l.type === 'rect') {
+        l.x = X(src.x); l.y = Y(src.y);
+        l.w = round2(Math.max(0.5, src.w * s)); l.h = round2(Math.max(0.5, src.h * s));
+        l.corner = round2(Math.max(0, Math.min((src.corner || 0) * s, l.w / 2, l.h / 2)));
+      } else if (l.type === 'circle' || l.type === 'ellipse') {
+        l.cx = X(src.cx); l.cy = Y(src.cy);
+        if (l.type === 'circle') l.r = round2(Math.max(0.5, src.r * s));
+        else { l.rx = round2(Math.max(0.5, src.rx * s)); l.ry = round2(Math.max(0.5, src.ry * s)); }
+      } else if (l.type === 'path') {
+        l.contours = src.contours.map(c => ({ points: c.points.map(p => ({ x: X(p.x), y: Y(p.y) })), closed: !!c.closed }));
+      } else {
+        l.points = src.points.map(p => ({ x: X(p.x), y: Y(p.y) }));
+        if (l.type === 'curve') l.tangents = (src.tangents || []).map(t => ({ a: t.a, r: round2(Math.max(0, (t.r != null ? t.r : 0)) * s) }));
+      }
+      if (src.pivot && Number.isFinite(src.pivot.x) && Number.isFinite(src.pivot.y)) l.pivot = { x: X(src.pivot.x), y: Y(src.pivot.y) };
+      else delete l.pivot;
+    }
+
+    function renderMarquee() {
+      const root = $('marqueeRoot');
+      if (!root) return;
+      root.replaceChildren();
+      const d = drag;
+      if (!d || d.kind !== 'marquee') return;
+      const x = Math.min(d.start.x, d.cur.x), y = Math.min(d.start.y, d.cur.y);
+      const w = Math.abs(d.cur.x - d.start.x), h = Math.abs(d.cur.y - d.start.y);
+      root.append(svgNode('rect', {
+        class: 'marquee-box', x: round2(x), y: round2(y),
+        width: round2(w), height: round2(h), rx: round2(2 * viewUnit())
+      }));
+    }
+
+    function finishMarquee(d, p) {
+      const mr = $('marqueeRoot'); if (mr) mr.replaceChildren();
+      const cur = p || d.cur;
+      const x0 = Math.min(d.start.x, cur.x), y0 = Math.min(d.start.y, cur.y);
+      const x1 = Math.max(d.start.x, cur.x), y1 = Math.max(d.start.y, cur.y);
+      const u = viewUnit();
+      if ((x1 - x0) < 4 * u && (y1 - y0) < 4 * u) {
+        if (!d.add) selectOnly(null);
+        render();
+        status(d.add ? '框选取消：选择保持不变' : '已取消选择');
+        return;
+      }
+      const hits = layers.filter(l => {
+        if (!l.visible) return false;
+        const b = layerWorldBounds(l);
+        return b.x <= x1 && b.x + b.w >= x0 && b.y <= y1 && b.y + b.h >= y0;
+      });
+      const ids = new Set(hits.map(l => l.id));
+      if (d.add) for (const id of selectedIds) ids.add(id);
+      if (!ids.size) selectOnly(null);
+      else {
+        const chosen = layers.filter(l => ids.has(l.id));
+        selectedIds = chosen.map(l => l.id);
+        selectedId = (hits.length ? hits[hits.length - 1] : chosen[chosen.length - 1]).id;
+      }
+      render();
+      if (selectedIds.length > 1) {
+        status(`框选：已选 ${selectedIds.length} 个图层 · 拖动任意已选图形或框内空白整体移动 · 拖整体框手柄整体旋转 / 等比缩放 · 描边/填充/粗细/透明度作用于全部所选`);
+      } else if (selectedId) {
+        status(`已选中「${selected().name}」· 按住 S 可继续框选 · Ctrl+点击多选`);
+      } else {
+        status('框选未命中图层');
+      }
+    }
+
     function renderSelection() {
       selectionRoot.replaceChildren();
       if (tool !== 'select' || draft) return;
       const unit = viewUnit();
       const primary = selected();
-      for (const l of selectedLayers()) {
-        if (!l.visible) continue;
+      const selVis = selectedLayers().filter(l => l.visible);
+      const multi = selVis.length > 1;
+      for (const l of selVis) {
         const isPrimary = !!primary && l.id === primary.id;
         const b = layerBounds(l);
         const g = svgNode('g', {});
@@ -1158,7 +1317,7 @@
           width: round2(Math.max(b.w, 0.5) + pad * 2), height: round2(Math.max(b.h, 0.5) + pad * 2),
           rx: round2(2 * unit)
         }));
-        if (isPrimary && !l.locked) {
+        if (isPrimary && !l.locked && !multi) {
           const hx = b.x + b.w / 2, hy = b.y - 26 * unit;
           g.append(svgNode('line', { class: 'rot-line', x1: round2(hx), y1: round2(b.y), x2: round2(hx), y2: round2(hy) }));
           g.append(svgNode('circle', { class: 'rot-handle', 'data-h': 'rot', cx: round2(hx), cy: round2(hy), r: round2(5 * unit) }));
@@ -1198,6 +1357,28 @@
           }));
         }
         selectionRoot.append(g);
+      }
+      if (multi) {
+        const gb = selectionGroupBounds(selVis);
+        if (gb) {
+          const fb = groupFrameBox(gb, unit);
+          const g = svgNode('g', {});
+          g.append(svgNode('rect', {
+            class: 'group-box',
+            x: round2(fb.x), y: round2(fb.y), width: round2(fb.w), height: round2(fb.h), rx: round2(2 * unit)
+          }));
+          if (selVis.some(l => !l.locked)) {
+            const hx = fb.x + fb.w / 2, hy = fb.y - 26 * unit;
+            g.append(svgNode('line', { class: 'rot-line', x1: round2(hx), y1: round2(fb.y), x2: round2(hx), y2: round2(hy) }));
+            g.append(svgNode('circle', { class: 'rot-handle', 'data-h': 'grot', cx: round2(hx), cy: round2(hy), r: round2(5.5 * unit) }));
+            g.append(svgNode('rect', {
+              class: 'scale-handle', 'data-h': 'gscale',
+              x: round2(fb.x + fb.w), y: round2(fb.y + fb.h),
+              width: round2(9.5 * unit), height: round2(9.5 * unit), rx: round2(1.6 * unit)
+            }));
+          }
+          selectionRoot.append(g);
+        }
       }
     }
 
@@ -1447,7 +1628,7 @@
             </div>` : `<div class="geom-hint">勾选后该图层变为红边 + 红色斜斑马线的透明遮罩，遮挡紧邻下方第 1 ~ n 层（被遮区域透出背景网格）。</div>`}
           </section>`;
       $('inspectorBody').innerHTML = `
-        ${nSel > 1 ? `<section class="field-section"><div class="geom-hint" style="margin-top:0">已多选 <b>${nSel}</b> 个图层。下方属性编辑主选「${esc(l.name)}」；画布再按住任一已选图层可整体拖动，方向键整体微调，Ctrl+方向键整体翻转，Delete 删除所选，Ctrl+C 复制所选 SVG。</div></section>` : ''}
+        ${nSel > 1 ? `<section class="field-section"><div class="geom-hint" style="margin-top:0">已多选 <b>${nSel}</b> 个图层：拖动任一已选图形或整体框内部即可整体移动，拖整体框的旋转手柄整体旋转、右下角手柄整体等比缩放；描边 / 填充 / 粗细 / 透明度修改会同时作用于所有所选。下方几何字段仅编辑主选「${esc(l.name)}」；方向键整体微调，Ctrl+方向键整体翻转，Delete 删除所选，Ctrl+C 复制所选 SVG。</div></section>` : ''}
         <section class="field-section">
           <div class="field-title">图层</div>
           <div class="field-grid">
@@ -1506,7 +1687,7 @@
 
     /* ================================================================ tools */
     const TOOL_HINTS = {
-      select: '点击元素选中，再按一次拖动 · Ctrl+点击多选 · 拖端点（Ctrl：保持方向调长度，六边形保持平行）· 拖框右下角缩放（Ctrl 等比）· 拖旋转手柄旋转 · Ctrl+←/→ 左右翻转，Ctrl+↑/↓ 上下翻转',
+      select: '点击元素选中，再按一次拖动 · 按住 S 框选或 Ctrl+点击多选（整体拖动 / 旋转 / 等比缩放 / 改样式）· 拖端点（Ctrl：保持方向调长度，六边形保持平行）· 拖框右下角缩放（Ctrl 等比）· 拖旋转手柄旋转 · Ctrl+←/→ 左右翻转，Ctrl+↑/↓ 上下翻转',
       line: '直线：按住拖动绘制 · 按住 Shift 以 15° 吸附方向',
       poly: '折线：单击逐点绘制 · 双击或 Enter 结束 · 点击起点闭合 · Shift 15° 吸附 · Esc 取消',
       curve: 'N 点曲线：单击逐点放关键点 · 双击 / Enter 结束 · 点击起点闭合 · 每个关键点带一条居中切线段（角度 = 切线方向，长度 = 曲率半径 R，越大越平缓）· Esc 取消',
@@ -1695,6 +1876,16 @@
       }
       if (e.button !== 0) return;
       const p = eventDoc(e);
+      const ctrlHeld = e.ctrlKey || e.metaKey;
+      if (sDown && !draft) {
+        if (tool !== 'select') setTool('select');
+        editor.setPointerCapture(e.pointerId);
+        drag = { kind: 'marquee', start: p, cur: p, add: ctrlHeld || e.shiftKey };
+        renderMarquee();
+        status('框选：拖动框选图层 · 松开完成' + ((ctrlHeld || e.shiftKey) ? ' · 追加到现有选择' : '') + ' · Esc 取消');
+        e.preventDefault();
+        return;
+      }
       if (tool === 'poly') { addPolyPoint(p, e); e.preventDefault(); return; }
       if (tool === 'curve') { addCurvePoint(p, e); e.preventDefault(); return; }
       if (tool !== 'select') { startDraft(e, p); e.preventDefault(); return; }
@@ -1702,7 +1893,32 @@
       // select mode
       const hs = e.target.closest ? e.target.closest('[data-h]') : null;
       const l = selected();
-      const ctrlHeld = e.ctrlKey || e.metaKey;
+      const hName = hs ? hs.getAttribute('data-h') : null;
+      if (hName === 'grot' || hName === 'gscale') {
+        const visAll = selectedLayers().filter(x => x.visible);
+        const movers = visAll.filter(x => !x.locked);
+        const gb = selectionGroupBounds(visAll);
+        if (movers.length && visAll.length > 1 && gb) {
+          editor.setPointerCapture(e.pointerId);
+          if (hName === 'grot') {
+            const center = { x: gb.x + gb.w / 2, y: gb.y + gb.h / 2 };
+            drag = {
+              kind: 'grotate', before: snapshot(),
+              items: movers.map(x => ({ layer: x, orig: clone(x) })),
+              center, a0: Math.atan2(p.y - center.y, p.x - center.x), moved: false
+            };
+          } else {
+            const fb = groupFrameBox(gb, viewUnit());
+            drag = {
+              kind: 'gscale', before: snapshot(),
+              items: movers.map(x => ({ layer: x, orig: clone(x) })),
+              anchor: { x: fb.x, y: fb.y }, w: fb.w, h: fb.h, start: p, moved: false
+            };
+          }
+          e.preventDefault();
+          return;
+        }
+      }
       if (hs && l && !l.locked) {
         editor.setPointerCapture(e.pointerId);
         const h = hs.getAttribute('data-h');
@@ -1720,7 +1936,7 @@
         if (ctrlHeld) {
           toggleSelection(hit.id);
           render();
-          status(selectedIds.length > 1 ? `多选：已选 ${selectedIds.length} 个图层 · 再按住任一已选图层可一起拖动 · Ctrl+C 复制所选 SVG`
+          status(selectedIds.length > 1 ? `多选：已选 ${selectedIds.length} 个图层 · 拖动任一已选图形整体移动 · 拖整体框手柄整体旋转 / 等比缩放 · 描边/填充/粗细/透明度作用于全部所选`
             : selectedId ? `已选中「${hit.name}」· Ctrl+点击其他图层继续多选` : '已取消选择 · Ctrl+A 全选');
           e.preventDefault();
           return;
@@ -1740,6 +1956,19 @@
         drag = { kind: 'move', before: snapshot(), items: movers.map(x => ({ layer: x, orig: clone(x) })), start: p, moved: false };
         e.preventDefault();
         return;
+      }
+      if (selectedIds.length > 1) {
+        const visAll = selectedLayers().filter(x => x.visible);
+        const gb = selectionGroupBounds(visAll);
+        if (gb && p.x >= gb.x && p.x <= gb.x + gb.w && p.y >= gb.y && p.y <= gb.y + gb.h) {
+          const movers = visAll.filter(x => !x.locked);
+          if (movers.length) {
+            editor.setPointerCapture(e.pointerId);
+            drag = { kind: 'move', before: snapshot(), items: movers.map(x => ({ layer: x, orig: clone(x) })), start: p, moved: false };
+            e.preventDefault();
+            return;
+          }
+        }
       }
       if (selectedIds.length) { selectOnly(null); render(); }
     });
@@ -1799,6 +2028,11 @@
         applyView();
         return;
       }
+      if (drag && drag.kind === 'marquee') {
+        drag.cur = p;
+        renderMarquee();
+        return;
+      }
       if (draft) {
         if (draft.tool === 'poly') {
           let cur = { x: snapV(p.x), y: snapV(p.y) };
@@ -1829,6 +2063,27 @@
         drag.moved = true;
         renderCanvas();
         status(`位移 ${round2(dx)}, ${round2(dy)}${drag.items.length > 1 ? ` · 同时移动 ${drag.items.length} 个图层` : ''}`);
+        return;
+      }
+      if (drag.kind === 'grotate') {
+        const c = drag.center;
+        let delta = (Math.atan2(p.y - c.y, p.x - c.x) - drag.a0) * 180 / Math.PI;
+        const ctrl = e.ctrlKey || e.metaKey;
+        if (ctrl) delta = Math.round(delta / 15) * 15;
+        for (const it of drag.items) applyGroupRotate(it.layer, it.orig, c, delta);
+        drag.moved = true;
+        renderCanvas();
+        status(`整体旋转 ${round2(delta)}° · ${drag.items.length} 个图层${ctrl ? ' · 15° 步进' : ' · 按住 Ctrl 15° 步进'}`);
+        return;
+      }
+      if (drag.kind === 'gscale') {
+        const dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+        const denom = drag.w * drag.w + drag.h * drag.h || 1;
+        const s = Math.max(0.02, 1 + (dx * drag.w + dy * drag.h) / denom);
+        for (const it of drag.items) scaleLayerUniformFrom(it.layer, it.orig, s, drag.anchor);
+        drag.moved = true;
+        renderCanvas();
+        status(`整体等比缩放 ${Math.round(s * 100)}% · ${drag.items.length} 个图层`);
         return;
       }
       if (!l) return;
@@ -1932,18 +2187,24 @@
 
     function endPointer(e) {
       if (drag && drag.kind === 'pan') { editor.classList.remove('panning'); drag = null; releasePointer(e); return; }
+      if (drag && drag.kind === 'marquee') {
+        const d = drag; drag = null; releasePointer(e);
+        if (e && e.type === 'pointercancel') { const mr = $('marqueeRoot'); if (mr) mr.replaceChildren(); render(); return; }
+        finishMarquee(d, eventDoc(e));
+        return;
+      }
       if (draft && drag && drag.kind === 'draft') { releasePointer(e); finishDraft(); return; }
       if (drag && drag.kind === 'ctrlHandle') {
         const d = drag; drag = null; releasePointer(e);
         toggleSelection(d.layer.id); render();
-        status(selectedIds.length > 1 ? `多选：已选 ${selectedIds.length} 个图层 · 再按住任一已选图层可一起拖动 · Ctrl+C 复制所选 SVG`
+        status(selectedIds.length > 1 ? `多选：已选 ${selectedIds.length} 个图层 · 拖动任一已选图形整体移动 · 拖整体框手柄整体旋转 / 等比缩放 · 描边/填充/粗细/透明度作用于全部所选`
           : selectedId ? `已选中「${selected().name}」· Ctrl+点击其他图层继续多选` : '已取消选择 · Ctrl+A 全选');
         return;
       }
       if (!drag) return;
       const d = drag; drag = null;
       releasePointer(e);
-      if (d.kind === 'move' || d.kind === 'handle' || d.kind === 'rotate' || d.kind === 'scale') {
+      if (['move', 'handle', 'rotate', 'scale', 'grotate', 'gscale'].includes(d.kind)) {
         if (d.moved) { record(d.before); render(); }
         else { render(); }
       }
@@ -2111,6 +2372,15 @@
       window.addEventListener('pointercancel', onLayerDragCancel);
     });
 
+    const STYLE_PROPS = ['strokeEnabled', 'stroke', 'strokeWidth', 'cap', 'join', 'dash', 'opacity', 'fillEnabled', 'fill', 'fillRule'];
+    function propTargets(prop, l) {
+      if (STYLE_PROPS.includes(prop)) {
+        const all = selectedLayers().filter(x => !x.locked);
+        if (all.length) return all;
+      }
+      return [l];
+    }
+
     function applyPropInput(el, l) {
       const prop = el.dataset.prop;
       if (!prop) return;
@@ -2121,16 +2391,19 @@
         return;
       }
       if (prop === 'maskCount') { l.maskCount = clamp(Math.round(Number(el.value)) || 1, 1, Math.max(1, layers.indexOf(l))); return; }
-      if (el.type === 'checkbox') l[prop] = el.checked;
-      else if (['rotation', 'strokeWidth', 'opacity', 'x', 'y', 'w', 'h', 'corner', 'cx', 'cy', 'r', 'rx', 'ry'].includes(prop)) l[prop] = Number(el.value) || 0;
-      else l[prop] = el.value;
-      if (prop === 'fill') l.fillGradient = null;
-      if (prop === 'strokeWidth') l.strokeWidth = Math.max(0.1, l.strokeWidth);
-      if (prop === 'w' || prop === 'h') l[prop] = Math.max(0.5, l[prop]);
-      if (prop === 'r' || prop === 'rx' || prop === 'ry') l[prop] = Math.max(0.5, l[prop]);
-      if (prop === 'corner') l.corner = clamp(l.corner, 0, Math.min(l.w, l.h) / 2);
-      if (prop === 'opacity') l.opacity = clamp(l.opacity, 0, 1);
-      if (prop === 'name') l.name = uniqueName(l.name.trim() || '未命名图层', layers.filter(x => x !== l));
+      const targets = propTargets(prop, l);
+      for (const t of targets) {
+        if (el.type === 'checkbox') t[prop] = el.checked;
+        else if (['rotation', 'strokeWidth', 'opacity', 'x', 'y', 'w', 'h', 'corner', 'cx', 'cy', 'r', 'rx', 'ry'].includes(prop)) t[prop] = Number(el.value) || 0;
+        else t[prop] = el.value;
+        if (prop === 'fill') t.fillGradient = null;
+        if (prop === 'strokeWidth') t.strokeWidth = Math.max(0.1, t.strokeWidth);
+        if (prop === 'w' || prop === 'h') t[prop] = Math.max(0.5, t[prop]);
+        if (prop === 'r' || prop === 'rx' || prop === 'ry') t[prop] = Math.max(0.5, t[prop]);
+        if (prop === 'corner') t.corner = clamp(t.corner, 0, Math.min(t.w, t.h) / 2);
+        if (prop === 'opacity') t.opacity = clamp(t.opacity, 0, 1);
+        if (prop === 'name') t.name = uniqueName(t.name.trim() || '未命名图层', layers.filter(x => x !== t));
+      }
     }
 
     $('inspectorBody').addEventListener('input', e => {
@@ -2153,8 +2426,11 @@
           persist();
           return;
         }
-        l[prop] = prop === 'opacity' ? clamp(v, 0, 1) : prop === 'strokeWidth' ? Math.max(0.1, v) : v;
-        if (prop === 'fill') l.fillGradient = null;
+        const targets = propTargets(prop, l);
+        for (const t of targets) {
+          t[prop] = prop === 'opacity' ? clamp(v, 0, 1) : prop === 'strokeWidth' ? Math.max(0.1, v) : v;
+          if (prop === 'fill') t.fillGradient = null;
+        }
         if (prop === 'opacity' && $('opacityValue')) $('opacityValue').textContent = Math.round(l.opacity * 100) + '%';
         renderCanvas();
         persist();
@@ -2193,8 +2469,12 @@
           const before = liveBefore; liveBefore = null;
           const v = el.type === 'range' ? Number(el.value) : el.value;
           if (prop === 'maskCount') l.maskCount = clamp(Math.round(v) || 1, 1, Math.max(1, layers.indexOf(l)));
-          else l[prop] = prop === 'opacity' ? clamp(v, 0, 1) : prop === 'strokeWidth' ? Math.max(0.1, v) : v;
-          if (prop === 'fill') l.fillGradient = null;
+          else {
+            for (const t of propTargets(prop, l)) {
+              t[prop] = prop === 'opacity' ? clamp(v, 0, 1) : prop === 'strokeWidth' ? Math.max(0.1, v) : v;
+              if (prop === 'fill') t.fillGradient = null;
+            }
+          }
           record(before); render();
         } else {
           mutate(() => applyPropInput(el, l));
@@ -2217,8 +2497,9 @@
       const l = selected();
       if (!l || l.locked) return;
       const v = btn.dataset.cap;
-      if (l.cap === v) return;
-      mutate(() => { l.cap = v; });
+      const targets = propTargets('cap', l);
+      if (targets.every(t => t.cap === v)) return;
+      mutate(() => { for (const t of targets) t.cap = v; });
     });
 
     /* ================================================================ layer operations */
@@ -3006,6 +3287,11 @@
         return;
       }
       if (e.key === 'Escape' && layerDrag) { finishLayerDrag(false); e.preventDefault(); return; }
+      if (e.key === 'Escape' && drag && drag.kind === 'marquee') {
+        drag = null;
+        const mr = $('marqueeRoot'); if (mr) mr.replaceChildren();
+        e.preventDefault(); return;
+      }
       if (editing) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
@@ -3028,6 +3314,11 @@
         return;
       }
       if (ctrl || e.altKey) return;
+      if (key === 's') {
+        if (!sDown) { sDown = true; editor.classList.add('marquee-ready'); }
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if ((tool === 'poly' || tool === 'curve') && draft) {
           if (draft.pts.length) draft.pts.pop(); else draft = null;
@@ -3063,8 +3354,12 @@
     });
     document.addEventListener('keyup', e => {
       if (e.code === 'Space') { spaceDown = false; editor.classList.remove('pan-ready'); }
+      if (e.key && e.key.toLowerCase() === 's') { sDown = false; editor.classList.remove('marquee-ready'); }
     });
-    window.addEventListener('blur', () => { spaceDown = false; editor.classList.remove('pan-ready'); });
+    window.addEventListener('blur', () => {
+      spaceDown = false; sDown = false;
+      editor.classList.remove('pan-ready'); editor.classList.remove('marquee-ready');
+    });
 
     /* ================================================================ restore / init */
     function normalizeLayer(raw) {

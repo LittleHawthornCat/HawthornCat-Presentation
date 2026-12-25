@@ -537,7 +537,10 @@
       return `rotate(${round2(l.rotation)} ${round2(pv.x)} ${round2(pv.y)})`;
     }
     function docToLocal(p, l) { return l.rotation ? rotPt(p, getPivot(l), -l.rotation) : p; }
-    function copyGeom(l, src) { for (const k of GEOM_KEYS) if (src[k] !== undefined) l[k] = clone(src[k]); }
+    function copyGeom(l, src) {
+      for (const k of GEOM_KEYS) if (src[k] !== undefined) l[k] = clone(src[k]);
+      if (src.pivot) l.pivot = clone(src.pivot); else delete l.pivot;
+    }
     function translateLayer(l, dx, dy) {
       if (!dx && !dy) return;
       if (l.pivot) { l.pivot.x += dx; l.pivot.y += dy; }
